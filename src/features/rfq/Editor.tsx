@@ -124,8 +124,8 @@ export default function Editor({
     try {
       if (!/\.xlsx$/i.test(f.name) || f.size > 2097152)
         throw Error("Choose an .xlsx file up to 2 MB.");
-      const { readSheet } = await import("read-excel-file/browser");
-      const imported = spreadsheet(await readSheet(f, { worker: false }));
+      const { default: readXlsxFile } = await import("read-excel-file/browser");
+      const imported = spreadsheet(await readXlsxFile(f));
       const used = lines.filter(
         (l) => l.name || l.spec || l.qty || l.unit || l.code,
       );

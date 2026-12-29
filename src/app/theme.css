@@ -1,0 +1,93 @@
+@theme static {
+  /* Typography */
+
+  --font-sans: "Inter Variable", Arial, sans-serif;
+
+  /* Primary */
+
+  --color-primary: #0956a3;
+  --color-primary-hover: #074786;
+  --color-primary-soft: #f5f9fc;
+
+  /* Text */
+
+  --color-primary-text: #0f0f0f;
+  --color-text-secondary: #757575;
+  --color-text-tertiary: #949494;
+
+  --color-ink: var(--color-primary-text);
+  --color-secondary: var(--color-text-secondary);
+  --color-tertiary: var(--color-text-tertiary);
+
+  /* Surface */
+
+  --color-white: #ffffff;
+  --color-off-white: #f7f7f7;
+  --color-stroke: #e5e5e5;
+  --color-placeholder: #a1a1a1;
+
+  /* Feedback */
+
+  --color-danger: #c42230;
+  --color-success: #087247;
+  --color-success-icon: #20bb72;
+  --color-success-soft: #e8f9ef;
+
+  /* Assets */
+
+  --background-image-image-1: url("/login-hero.webp");
+
+  /* Display */
+
+  --text-display: 2rem;
+  --text-display--line-height: 2.75rem;
+  --text-display--font-weight: 700;
+
+  /* H2 */
+
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 2rem;
+  --text-h2--font-weight: 600;
+
+  /* H3 */
+
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.75rem;
+  --text-h3--font-weight: 600;
+
+  /* Body */
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body--font-weight: 400;
+
+  /* CTA */
+
+  --text-cta: 1rem;
+  --text-cta--line-height: 1.5rem;
+  --text-cta--font-weight: 600;
+
+  /* Body Medium */
+
+  --text-body-medium: 0.875rem;
+  --text-body-medium--line-height: 1.375rem;
+  --text-body-medium--font-weight: 400;
+
+  /* Body Smallest */
+
+  --text-body-smallest: 0.75rem;
+  --text-body-smallest--line-height: 1.125rem;
+  --text-body-smallest--font-weight: 400;
+
+  /* Caption */
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.125rem;
+  --text-caption--font-weight: 400;
+
+  /* Body Medium M */
+
+  --text-body-medium-m: 0.875rem;
+  --text-body-medium-m--line-height: 1.375rem;
+  --text-body-medium-m--font-weight: 500;
+}

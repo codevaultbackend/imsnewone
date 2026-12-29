@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+/* =========================================
+   GLOBAL BASE STYLES
+========================================= */
+
+@layer base {
+  body {
+    @apply font-sans bg-off-white text-ink antialiased text-body;
+  }
+
+  h1 {
+    @apply text-display tracking-tight mb-2;
+  }
+
+  h2 {
+    @apply text-h2 tracking-tight mb-4;
+  }
+
+  h3 {
+    @apply text-h3;
+  }
+
+  label {
+    @apply block text-body-medium-m text-ink;
+  }
+
+  input,
+  select {
+    @apply block w-full mt-1.5 rounded-lg px-3 py-2.5
+    border border-stroke bg-white text-body
+    focus:outline-primary placeholder:text-placeholder;
+  }
+
+  th,
+  td {
+    @apply text-left py-3 px-2 border-b border-stroke;
+  }
+
+  th {
+    @apply text-caption text-secondary;
+  }
+
+  table {
+    @apply w-full tabular-nums;
+  }
+}
+
+/* =========================================
+   GLOBAL REUSABLE COMPONENTS
+========================================= */
+
+@layer components {
+  .panel {
+    @apply bg-white rounded-2xl border border-stroke
+    p-5 sm:p-6 shadow-xs;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2
+    rounded-lg bg-primary px-4 py-3 text-cta
+    text-white cursor-pointer hover:bg-primary-hover
+    disabled:opacity-50;
+  }
+
+  .error {
+    @apply rounded-lg p-3 bg-red-50 text-danger;
+  }
+}

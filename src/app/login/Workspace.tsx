@@ -11,7 +11,6 @@ import {
   Search,
   Sun,
 } from "lucide-react";
-import s from "./login.module.css";
 
 // Decorative sample data only. The public login never reads inventory records.
 const menu = [
@@ -190,7 +189,7 @@ function Dashboard() {
 export default function Workspace() {
   return (
     <svg
-      className={s.art}
+      className="mt-auto block h-auto w-full"
       viewBox="0 0 1000 630"
       aria-hidden="true"
       focusable="false"

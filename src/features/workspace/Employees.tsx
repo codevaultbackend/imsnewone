@@ -1,14 +1,7 @@
 "use client";
-
 import { useState } from "react";
-
 import Dialog from "@/components/workspace/Dialog";
-
-import {
-  labels,
-  modules,
-} from "@/features/auth/routes";
-
+import { labels, modules } from "@/features/auth/routes";
 import {
   employees,
   detail,
@@ -22,79 +15,37 @@ import {
   type Employee,
   type Store,
 } from "./management";
-
-import {
-  Data,
-  Fields,
-  SaveForm,
-} from "./Data";
-
-import s from "@/components/workspace/ui";
-
-// ==========================================
-// EMPLOYEE PERMISSION CHECKBOXES
-// ==========================================
-
-function Permissions({
-  person,
-}: {
-  person?: Employee;
-}) {
+import { Data, Fields, SaveForm } from "./Data";
+import { ui as s } from "@/components/workspace/ui";
+function Permissions({ person }: { person?: Employee }) {
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-2 font-medium">
-        Module permissions
-      </legend>
-
+      <legend className="mb-2 font-medium">Module permissions</legend>
       {modules.map((key) => (
         <label
           key={key}
-          className="flex min-h-10 cursor-pointer items-center gap-3"
+          className="flex items-center gap-3 min-h-10 cursor-pointer"
         >
           <input
             className="m-0 size-5 accent-primary"
             type="checkbox"
             name={key}
-            defaultChecked={
-              person?.permissions[key]
-            }
+            defaultChecked={person?.permissions[key]}
           />
-
           {labels[key]}
         </label>
       ))}
     </fieldset>
   );
 }
-
-// ==========================================
-// PERMISSION PAYLOAD
-// ==========================================
-
-function switches(
-  form: HTMLFormElement,
-  person?: Employee,
-) {
+function switches(form: HTMLFormElement, person?: Employee) {
   const data = new FormData(form);
-
   return Object.fromEntries(
     modules
-      .filter(
-        (key) =>
-          person?.permissions[key] !==
-          data.has(key),
-      )
-      .map((key) => [
-        key,
-        data.has(key),
-      ]),
+      .filter((k) => person?.permissions[k] !== data.has(k))
+      .map((k) => [k, data.has(k)]),
   );
 }
-
-// ==========================================
-// EMPLOYEE FORM FIELDS
-// ==========================================
-
 const names = [
   "name",
   "email",
@@ -107,11 +58,6 @@ const names = [
   "aadhaar_last4",
   "pan_number",
 ];
-
-// ==========================================
-// CREATE AND UPDATE EMPLOYEE
-// ==========================================
-
 function Editor({
   store,
   person,
@@ -123,120 +69,50 @@ function Editor({
 }) {
   return (
     <SaveForm
-      label={
-        person
-          ? "Update employee"
-          : "Create employee"
-      }
+      label={person ? "Update employee" : "Create employee"}
       submit={async (form) => {
         const raw = values(form);
-
-        if (raw.pan_number) {
-          raw.pan_number =
-            raw.pan_number.toUpperCase();
-        }
-
-        // UPDATE EMPLOYEE
-
+        if (raw.pan_number) raw.pan_number = raw.pan_number.toUpperCase();
         if (person) {
-          const data: Record<string, unknown> =
-            {};
-
-          for (const key of names) {
-            const old = String(
-              person[key as keyof Employee] ??
-                "",
-            );
-
+          const data: Record<string, unknown> = {};
+          for (const k of names) {
+            const old = String(person[k as keyof Employee] ?? "");
             const before =
-              key.endsWith("date") ||
-              key === "date_of_birth"
+              k.endsWith("date") || k === "date_of_birth"
                 ? old.slice(0, 10)
                 : old;
-
-            if ((raw[key] ?? "") !== before) {
-              data[key] = raw[key] ?? null;
-            }
+            if ((raw[k] ?? "") !== before) data[k] = raw[k] ?? null;
           }
-
-          const formData = new FormData(form);
-
-          if (formData.has("clearPan")) {
-            if (raw.pan_number) {
-              throw new Error(
-                "Choose either clear PAN or replace PAN.",
-              );
-            }
-
+          if (new FormData(form).has("clearPan")) {
+            if (raw.pan_number)
+              throw Error("Choose either clear PAN or replace PAN.");
             data.pan_number = null;
           }
-
-          const active = formData.has("active");
-
-          if (active !== person.is_active) {
-            data.is_active = active;
-          }
-
-          if (!Object.keys(data).length) {
-            throw new Error(
-              "No fields changed.",
-            );
-          }
-
-          await save(
-            profilePath(
-              store.id,
-              person.id,
-            ),
-            "PATCH",
-            data,
-          );
+          const active = new FormData(form).has("active");
+          if (active !== person.is_active) data.is_active = active;
+          if (!Object.keys(data).length) throw Error("No fields changed.");
+          await save(profilePath(store.id, person.id), "PATCH", data);
         } else {
-          // CREATE EMPLOYEE
-
-          if (
-            !raw.password ||
-            !passwordOk(raw.password)
-          ) {
-            throw new Error(
-              "Use 12 or more characters and at most 72 bytes.",
-            );
-          }
-
+          if (!raw.password || !passwordOk(raw.password))
+            throw Error("Use 12 or more characters and at most 72 bytes.");
           const body = Object.fromEntries(
             [...names, "password"]
-              .filter((key) => raw[key])
-              .map((key) => [
-                key,
-                raw[key],
-              ]),
+              .filter((k) => raw[k])
+              .map((k) => [k, raw[k]]),
           );
-
-          await save(
-            createEmployeePath(
-              store.company_id,
-              store.id,
-            ),
-            "POST",
-            {
-              ...body,
-
-              permissions: switches(form),
-            },
-          );
+          await save(createEmployeePath(store.company_id, store.id), "POST", {
+            ...body,
+            permissions: switches(form),
+          });
         }
-
         done();
       }}
     >
       {person ? (
         <>
           <p>
-            {person.employee_code} · PAN{" "}
-            {person.pan_masked ||
-              "Not provided"}
+            {person.employee_code} · PAN {person.pan_masked || "Not provided"}
           </p>
-
           <label className="flex items-center gap-3">
             <input
               name="active"
@@ -244,69 +120,34 @@ function Editor({
               defaultChecked={person.is_active}
               className="m-0 size-5"
             />
-
             Active account
           </label>
-
           <small>
-            Leave PAN blank to keep it. Enter
-            only the last four Aadhaar digits.
+            Leave PAN blank to keep it. Enter only the last four Aadhaar digits.
           </small>
-
           {person.pan_masked && (
             <label className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                name="clearPan"
-                className="m-0 size-5"
-              />
-
+              <input type="checkbox" name="clearPan" className="m-0 size-5" />
               Clear existing PAN
             </label>
           )}
         </>
       ) : (
         <>
-          <Fields
-            names={["password"]}
-            required={["password"]}
-          />
-
+          <Fields names={["password"]} required={["password"]} />
           <small>
-            At least 12 characters, up to 72
-            bytes. Only the last four digits of
+            At least 12 characters, up to 72 bytes. Only the last four digits of
             Aadhaar are accepted.
           </small>
         </>
       )}
-
-      <Fields
-        names={names}
-        required={["name", "email"]}
-        initial={person}
-      />
-
+      <Fields names={names} required={["name", "email"]} initial={person} />
       {!person && <Permissions />}
     </SaveForm>
   );
 }
-
-// ==========================================
-// ACTION TYPES
-// ==========================================
-
 type Action =
-  | {
-      kind: "permissions" | "details";
-      person: Employee;
-    }
-  | "add"
-  | null;
-
-// ==========================================
-// EMPLOYEE MANAGEMENT SCREEN
-// ==========================================
-
+  { kind: "permissions" | "details"; person: Employee } | "add" | null;
 export default function Employees({
   store,
   active,
@@ -316,218 +157,116 @@ export default function Employees({
   active: boolean;
   query: string;
 }) {
-  const [action, setAction] =
-    useState<Action>(null);
-
-  const [notice, setNotice] = useState("");
-
+  const [action, set] = useState<Action>(null);
+  const [notice, notify] = useState("");
   function open(action: Action) {
-    setNotice("");
-    setAction(action);
+    notify("");
+    set(action);
   }
-
   return (
-    <Data
-      path={staffPath(store.id)}
-      schema={employees}
-    >
+    <Data path={staffPath(store.id)} schema={employees}>
       {({ employees: list }, reload) => {
         const rows = list.filter(
-          (employee) =>
-            employee.branch_id === store.id &&
-            [
-              employee.email,
-              employee.name,
-              employee.employee_code,
-              employee.designation,
-            ]
+          (x) =>
+            x.branch_id === store.id &&
+            [x.email, x.name, x.employee_code, x.designation]
               .join(" ")
               .toLowerCase()
-              .includes(
-                query.trim().toLowerCase(),
-              ),
+              .includes(query.trim().toLowerCase()),
         );
-
         function done() {
-          setAction(null);
-
-          setNotice("Changes saved.");
-
+          set(null);
+          notify("Changes saved.");
           reload();
         }
-
         return (
           <section className={s.box}>
             <div className={s.row}>
               <h2>
-                {store.name} · Employees (
-                {rows.length})
+                {store.name} · Employees ({rows.length})
               </h2>
-
               {active ? (
-                <button
-                  className={s.primary}
-                  onClick={() => open("add")}
-                >
+                <button className={s.primary} onClick={() => open("add")}>
                   Add Employee
                 </button>
               ) : (
                 <small>
-                  Employee registration requires
-                  an active company and store.
+                  Employee registration requires an active company and store.
                 </small>
               )}
             </div>
-
             {notice && (
-              <p
-                role="status"
-                className="text-success"
-              >
+              <p role="status" className="text-success">
                 {notice}
               </p>
             )}
-
-            {!rows.length && (
-              <p>No employees found.</p>
-            )}
-
-            {rows.map((employee) => (
-              <article
-                className={s.line}
-                key={employee.id}
-              >
+            {!rows.length && <p>No employees found.</p>}
+            {rows.map((x) => (
+              <article className={s.line} key={x.id}>
                 <div className="min-w-0">
-                  <h3>{employee.name}</h3>
-
+                  <h3>{x.name}</h3>
                   <small>
-                    {employee.email} ·{" "}
-                    {employee.employee_code} ·{" "}
-                    {employee.is_active
-                      ? "Active"
-                      : "Inactive"}
+                    {x.email} · {x.employee_code} ·{" "}
+                    {x.is_active ? "Active" : "Inactive"}
                   </small>
-
                   <p>
                     {modules
-                      .filter(
-                        (key) =>
-                          employee.permissions[
-                            key
-                          ],
-                      )
-                      .map(
-                        (key) => labels[key],
-                      )
-                      .join(" · ") ||
-                      "No modules assigned"}
+                      .filter((k) => x.permissions[k])
+                      .map((k) => labels[k])
+                      .join(" · ") || "No modules assigned"}
                   </p>
                 </div>
-
                 <div className={s.buttons}>
                   <button
                     className={s.outline}
-                    onClick={() =>
-                      open({
-                        kind: "details",
-                        person: employee,
-                      })
-                    }
+                    onClick={() => open({ kind: "details", person: x })}
                   >
                     View / Edit
                   </button>
-
                   <button
                     className={s.outline}
-                    onClick={() =>
-                      open({
-                        kind: "permissions",
-                        person: employee,
-                      })
-                    }
+                    onClick={() => open({ kind: "permissions", person: x })}
                   >
                     Permissions
                   </button>
                 </div>
               </article>
             ))}
-
             {action && (
               <Dialog
-                title={
-                  action === "add"
-                    ? "Add Employee"
-                    : action.person.name
-                }
-                close={() => setAction(null)}
+                title={action === "add" ? "Add Employee" : action.person.name}
+                close={() => set(null)}
               >
                 {action === "add" ? (
-                  <Editor
-                    store={store}
-                    done={done}
-                  />
-                ) : action.kind ===
-                  "permissions" ? (
+                  <Editor store={store} done={done} />
+                ) : action.kind === "permissions" ? (
                   <SaveForm
                     label="Save permissions"
                     submit={async (form) => {
-                      const permissions =
-                        switches(
-                          form,
-                          action.person,
-                        );
-
-                      if (
-                        !Object.keys(
-                          permissions,
-                        ).length
-                      ) {
-                        throw new Error(
-                          "No permissions changed.",
-                        );
-                      }
-
+                      const permissions = switches(form, action.person);
+                      if (!Object.keys(permissions).length)
+                        throw Error("No permissions changed.");
                       await save(
-                        permissionPath(
-                          store.id,
-                          action.person.id,
-                        ),
+                        permissionPath(store.id, action.person.id),
                         "PATCH",
-                        {
-                          permissions,
-                        },
+                        { permissions },
                       );
-
                       done();
                     }}
                   >
-                    <Permissions
-                      person={action.person}
-                    />
+                    <Permissions person={action.person} />
                   </SaveForm>
                 ) : (
                   <Data
-                    path={profilePath(
-                      store.id,
-                      action.person.id,
-                    )}
+                    path={profilePath(store.id, action.person.id)}
                     schema={detail}
                   >
                     {({ employee }) =>
-                      employee.id ===
-                        action.person.id &&
-                      employee.branch_id ===
-                        store.id ? (
-                        <Editor
-                          person={employee}
-                          store={store}
-                          done={done}
-                        />
+                      employee.id === action.person.id &&
+                      employee.branch_id === store.id ? (
+                        <Editor person={employee} store={store} done={done} />
                       ) : (
-                        <p role="alert">
-                          Employee mismatch.
-                          Reload the list.
-                        </p>
+                        <p role="alert">Employee mismatch. Reload the list.</p>
                       )
                     }
                   </Data>

@@ -1,16 +1,13 @@
 "use client";
 import { useState } from "react";
-import { ShoppingCart, Package, Receipt } from "lucide-react";
-import {
-  type IMSUser,
-  type Permission,
-  canAccess,
-} from "@/features/auth/contracts";
-import { enabledModules, labels, modulePath } from "@/features/auth/routes";
+import { employeeMenu, companyName } from "./userMenu";
+import { type IMSUser, canAccess } from "@/features/auth/contracts";
+import { featureNames as labels, type Feature } from "@/features/auth/routes";
 import Shell from "@/components/workspace/Shell";
-import s from "@/components/workspace/ui";
-const icons = { sales: Receipt, purchase: ShoppingCart, inventory: Package };
+import { ui as s } from "@/components/workspace/ui";
 const details = {
+  rfq: ["Request for quotation", "Supplier", "RFQ"],
+  grn: ["Goods receipt note", "Supplier", "GRN"],
   sales: ["Sales orders", "Customer", "Sale"],
   purchase: ["Purchase orders", "Supplier", "Purchase"],
   inventory: ["Stock count", "Location", "Count"],
@@ -20,18 +17,13 @@ export default function EmployeeModule({
   current,
 }: {
   user: IMSUser;
-  current: Permission;
+  current: Exclude<Feature, "reports">;
 }) {
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<
     { party: string; item: string; qty: number; branch: string }[]
   >([]);
-  const items = enabledModules(user).map((key) => ({
-    label: labels[key],
-    href: modulePath(key),
-    icon: icons[key],
-    active: key === current,
-  }));
+  const items = employeeMenu(user, current);
   const [heading, party, action] = details[current];
   const filtered = rows.filter((r) =>
     [r.item, r.party, r.branch]
@@ -43,6 +35,7 @@ export default function EmployeeModule({
     <Shell
       user={user}
       title={labels[current]}
+      company={companyName(user)}
       items={items}
       search={{ query, onQuery: setQuery, placeholder: "Search drafts" }}
     >
@@ -65,11 +58,16 @@ export default function EmployeeModule({
                 name = String(data.get("party")).trim(),
                 qty = Number(data.get("qty"));
               if (
-                !canAccess(user, current, Number(branch)) ||
+                !canAccess(
+                  user,
+                  current === "rfq" || current === "grn" ? "purchase" : current,
+                  Number(branch),
+                ) ||
+                (current === "grn" && !canAccess(user, "inventory", Number(branch))) ||
                 !item ||
                 !name ||
                 !Number.isSafeInteger(qty) ||
-                qty < 0
+                qty < (current === "inventory" ? 0 : 1)
               )
                 return;
               setRows([{ party: name, item, qty, branch }, ...rows]);

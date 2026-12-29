@@ -3,7 +3,12 @@ const userSchema = z.object({
   id: z.number().int().positive(),
   name: z.string().min(1),
   email: z.string().email(),
-  role: z.enum(["super_admin", "employee"]),
+  role: z
+    .enum(["super_admin", "user", "employee"])
+    .transform((role) => (role === "employee" ? ("user" as const) : role)),
+  company_name: z.string().nullish(),
+  store_name: z.string().nullish(),
+  branch_name: z.string().nullish(),
   is_active: z.boolean(),
   branch_id: z.number().int().positive().nullable(),
   company_id: z.number().int().positive().nullable(),

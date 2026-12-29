@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import Workspace from "./Workspace";
 import Image from "next/image";
 import AccessForm from "./AccessForm";
 
@@ -6,6 +8,11 @@ export const metadata = {
 };
 
 export default function Login() {
+  const hero = existsSync("public/login-hero.png")
+    ? "/login-hero.png"
+    : existsSync("public/login-hero.webp")
+      ? "/login-hero.webp"
+      : null;
   return (
     <main
       className="
@@ -41,13 +48,14 @@ export default function Login() {
           lg:block
         "
       >
-        <Image
-          src="/login-hero.png"
-          width={2048}
-          height={1900}
-          alt="Clarity for every operation. Manage your operations, monitor performance, and turn business data into actionable insights."
-          unoptimized
-          className="
+        {hero ? (
+          <Image
+            src={hero}
+            width={2048}
+            height={1900}
+            alt="Clarity for every operation. Manage your operations, monitor performance, and turn business data into actionable insights."
+            unoptimized
+            className="
             absolute
 
             -left-[2.25%]
@@ -57,7 +65,19 @@ export default function Login() {
             w-[109.58%]
             max-w-none
           "
-        />
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col justify-end bg-linear-to-b from-primary to-blue-950 text-center text-white">
+            <div className="my-auto px-6 pt-10">
+              <h2 className="text-display">Clarity for every operation</h2>
+              <p className="mx-auto mt-3 max-w-md text-body">
+                Manage your operations, monitor performance, and turn business
+                data into actionable insights.
+              </p>
+            </div>
+            <Workspace />
+          </div>
+        )}
       </aside>
 
       {/* RIGHT LOGIN FORM */}

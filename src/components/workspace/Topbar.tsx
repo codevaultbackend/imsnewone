@@ -1,28 +1,16 @@
 "use client";
-
-import { useRef } from "react";
-
-import {
-  Menu,
-  Search,
-  X,
-} from "lucide-react";
-
-import type {
-  IMSUser,
-} from "@/features/auth/contracts";
-
-/* =========================================
-   TYPES
-========================================= */
+import { Menu, Search, Sun, Moon } from "lucide-react";
+import type { IMSUser } from "@/features/auth/contracts";
+import { ui as s } from "./ui";
 
 export type SearchProps = {
   query: string;
   onQuery: (value: string) => void;
   placeholder: string;
 };
-
 type Props = {
+  night: boolean;
+  switchTheme: () => void;
   user: IMSUser;
   title: string;
   search?: SearchProps;
@@ -30,11 +18,6 @@ type Props = {
   profile: () => void;
   menuOpen: boolean;
 };
-
-/* =========================================
-   TOPBAR
-========================================= */
-
 export default function Topbar({
   user,
   title,
@@ -42,365 +25,80 @@ export default function Topbar({
   open,
   profile,
   menuOpen,
+  night,
+  switchTheme,
 }: Props) {
-  const input =
-    useRef<HTMLInputElement>(null);
-
-  /* =======================================
-     USER DETAILS
-  ======================================= */
-
   const role =
-    user.role === "super_admin"
-      ? "Super Admin"
-      : "Employee";
-
-  const name =
-    user.name.trim() || user.email;
-
-  const duplicate =
-    name.toLowerCase() ===
-    role.toLowerCase();
-
+    user.role === "super_admin" ? "Super Admin" : user.designation || "User";
+  const name = user.name.trim() || user.email;
   const initials = name
     .split(/\s+/)
     .slice(0, 2)
-    .map((word) => Array.from(word)[0])
+    .map((part) => Array.from(part)[0])
     .join("")
     .toUpperCase();
-
-  /* =======================================
-     CLEAR SEARCH
-  ======================================= */
-
-  function clear() {
-    search?.onQuery("");
-    input.current?.focus();
-  }
-
   return (
     <header
-      className="
-        grid
-        min-w-0
-
-        grid-cols-[44px_minmax(0,1fr)_44px]
-
-        items-center
-        gap-2
-
-        rounded-2xl
-
-        border
-        border-stroke
-
-        bg-white
-
-        p-2
-
-        min-[741px]:grid-cols-[44px_1fr_32%_1fr]
-        min-[741px]:gap-4
-        min-[741px]:p-3
-
-        min-[961px]:grid-cols-[1fr_clamp(220px,26%,408px)_1fr]
-        min-[961px]:px-5
-        min-[961px]:py-4
-      "
+      className={
+        s.top +
+        (search
+          ? " xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(240px,26%)_minmax(0,1fr)] xl:[&>button:last-child]:justify-self-end xl:[&>button:last-child]:max-w-full xl:[&>span]:truncate xl:[&>button_span]:truncate"
+          : "")
+      }
     >
-      {/* ===================================
-          MOBILE HAMBURGER
-      =================================== */}
-
       <button
         type="button"
-        onClick={open}
+        className={s.hamburger}
         aria-label="Open menu"
         aria-expanded={menuOpen}
         aria-haspopup="dialog"
-        className="
-          col-start-1
-          row-start-1
-
-          grid
-          size-11
-
-          place-items-center
-
-          rounded-lg
-
-          hover:bg-primary-soft
-
-          min-[961px]:hidden
-        "
+        onClick={open}
       >
-        <Menu
-          size={22}
-          aria-hidden
-        />
+        <Menu aria-hidden />
       </button>
-
-      {/* ===================================
-          BREADCRUMB
-      =================================== */}
-
-      <span
-        className="
-          col-span-full
-          row-start-2
-
-          min-w-0
-
-          px-1
-
-          text-body-medium
-          text-secondary
-
-          min-[741px]:col-span-1
-          min-[741px]:row-start-1
-          min-[741px]:px-0
-        "
-      >
+      <span className={s.crumb} title={title}>
         {title}
       </span>
-
-      {/* ===================================
-          GLOBAL SEARCH
-      =================================== */}
-
       {search && (
-        <div
-          className="
-            relative
-
-            col-start-2
-            row-start-1
-
-            min-w-0
-
-            min-[741px]:col-start-3
-            min-[961px]:col-start-2
-          "
-        >
-          {/* SEARCH ICON */}
-
-          <Search
-            aria-hidden
-            strokeWidth={1.7}
-            className="
-              pointer-events-none
-
-              absolute
-              left-3
-              top-1/2
-
-              size-5
-
-              -translate-y-1/2
-
-              text-secondary
-            "
-          />
-
-          {/* SEARCH INPUT */}
-
+        <label className={s.search}>
+          <Search aria-hidden />
           <input
-            ref={input}
-            type="text"
-            role="searchbox"
-            autoComplete="off"
             aria-label={search.placeholder}
+            type="search"
             placeholder="Search"
             value={search.query}
-            onChange={(event) =>
-              search.onQuery(
-                event.target.value,
-              )
-            }
-            onKeyDown={(event) => {
-              if (
-                event.key === "Escape" &&
-                !event.nativeEvent.isComposing
-              ) {
-                clear();
-              }
+            onChange={(e) => search.onQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") search.onQuery("");
             }}
-            className="
-              m-0!
-
-              block
-
-              h-11
-              w-full
-              min-w-0
-
-              appearance-none
-
-              rounded-[10px]!
-
-              border-0!
-
-              bg-off-white!
-
-              px-11!
-              py-0!
-
-              text-body
-              text-ink
-
-              shadow-none
-              outline-none
-
-              placeholder:text-placeholder
-
-              focus:ring-2
-              focus:ring-primary/40
-
-              min-[961px]:h-12
-              min-[1600px]:h-14
-            "
           />
-
-          {/* CLEAR BUTTON */}
-
-          {search.query && (
-            <button
-              type="button"
-              onClick={clear}
-              aria-label="Clear search"
-              className="
-                absolute
-
-                right-0
-                top-1/2
-
-                grid
-                size-11
-
-                -translate-y-1/2
-
-                place-items-center
-
-                rounded-lg
-
-                text-secondary
-
-                hover:text-primary
-              "
-            >
-              <X
-                size={18}
-                aria-hidden
-              />
-            </button>
-          )}
-        </div>
+        </label>
       )}
-
-      {/* ===================================
-          PROFILE
-      =================================== */}
-
-      <button
-        type="button"
-        aria-label="Account settings"
-        aria-haspopup="dialog"
-        onClick={profile}
-        title={
-          duplicate
-            ? name
-            : `${name} · ${role}`
-        }
-        className="
-          col-start-3
-          row-start-1
-
-          flex
-
-          min-h-11
-          min-w-0
-          max-w-full
-
-          items-center
-          gap-3
-
-          justify-self-end
-
-          rounded-3xl
-
-          border
-          border-stroke
-
-          bg-white
-
-          p-px
-
-          text-left
-
-          hover:border-primary
-
-          min-[741px]:col-start-4
-          min-[741px]:pr-4
-
-          min-[961px]:col-start-3
-        "
-      >
-        {/* AVATAR */}
-
-        <b
-          aria-hidden
-          className="
-            grid
-
-            size-10
-            shrink-0
-
-            place-items-center
-
-            rounded-full
-
-            bg-primary-soft
-
-            text-body-medium-m
-            text-primary
-
-            min-[1600px]:size-12
-          "
+      <div className="ml-auto flex min-w-0 items-center justify-end gap-1 sm:gap-3">
+        <button
+          type="button"
+          aria-label="Night theme"
+          aria-pressed={night}
+          className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-off-white"
+          onClick={switchTheme}
         >
-          {initials}
-        </b>
-
-        {/* USER NAME AND ROLE */}
-
-        <span
-          className="
-            hidden
-
-            min-w-0
-
-            whitespace-normal
-
-            text-body
-            font-medium
-
-            min-[741px]:block
-          "
+          {night ? <Moon /> : <Sun className="size-6!" />}
+        </button>
+        <button
+          type="button"
+          className={s.profile + " ml-0! min-w-0 p-0! sm:pr-4!"}
+          aria-label="Account settings"
+          title={name + " · " + role}
+          aria-haspopup="dialog"
+          onClick={profile}
         >
-          {name}
-
-          {!duplicate && (
-            <small
-              className="
-                block
-
-                text-caption
-                text-secondary
-              "
-            >
-              {role}
-            </small>
-          )}
-        </span>
-      </button>
+          <b aria-hidden>{initials}</b>
+          <span>
+            {name}
+            <small>{role}</small>
+          </span>
+        </button>
+      </div>
     </header>
   );
 }

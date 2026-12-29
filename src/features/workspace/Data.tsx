@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, type ReactNode } from "react";
 import type { ZodType } from "zod";
 import { protectedRequest } from "@/features/auth/session";
 import { ApiError } from "@/lib/ims-http";
-import s from "@/components/workspace/ui";
+import { ui as s } from "@/components/workspace/ui";
 export function Data<T>({
   path,
   schema,
@@ -93,7 +93,7 @@ export function SaveForm({
         {children}
       </fieldset>
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-danger">
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-danger">
           {error}
         </p>
       )}

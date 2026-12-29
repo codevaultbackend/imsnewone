@@ -48,8 +48,14 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         : workspaceRedirect(user, section);
 
   useEffect(() => {
-    if (target) router.replace(target);
-  }, [router, target]);
+    if (target)
+      router.replace(
+        target === "/login" && section !== "/workspace"
+          ? "/login?next=" +
+              encodeURIComponent(section + window.location.search)
+          : target,
+      );
+  }, [router, target, section]);
 
   if (!user || target) {
     return (

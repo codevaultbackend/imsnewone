@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   ArrowLeft,
@@ -32,35 +27,20 @@ import {
   updatePassword,
 } from "@/features/auth/service";
 
-import {
-  homeFor,
-} from "@/features/auth/routes";
+import { loginTarget } from "@/features/auth/routes";
 
-import {
-  useSessionUser,
-} from "@/features/auth/session";
+import { useSessionUser } from "@/features/auth/session";
 
-import {
-  rules,
-  validPassword,
-} from "./rules";
+import { rules, validPassword } from "./rules";
 
 /* =========================================
    AUTH SCREEN CONFIGURATION
 ========================================= */
 
 const screens = {
-  login: [
-    "Welcome Back",
-    "Sign in to continue to your workspace.",
-    "Continue",
-  ],
+  login: ["Welcome Back", "Sign in to continue to your workspace.", "Continue"],
 
-  email: [
-    "Reset Password",
-    "Enter your email to receive an OTP.",
-    "Get OTP",
-  ],
+  email: ["Reset Password", "Enter your email to receive an OTP.", "Get OTP"],
 
   otp: [
     "Reset Password",
@@ -68,11 +48,7 @@ const screens = {
     "Verify OTP",
   ],
 
-  password: [
-    "Type New Password",
-    "Choose a new password.",
-    "Change Password",
-  ],
+  password: ["Type New Password", "Choose a new password.", "Change Password"],
 
   success: [
     "Password reset successful!",
@@ -169,12 +145,7 @@ type PasswordProps = {
   forgot?: () => void;
 };
 
-function Password({
-  id,
-  value,
-  change,
-  forgot,
-}: PasswordProps) {
+function Password({ id, value, change, forgot }: PasswordProps) {
   const [show, setShow] = useState(false);
 
   const name =
@@ -197,19 +168,12 @@ function Password({
           gap-1
         "
       >
-        <label
-          htmlFor={id}
-          className={label}
-        >
+        <label htmlFor={id} className={label}>
           {name}
         </label>
 
         {forgot && (
-          <button
-            type="button"
-            className={link}
-            onClick={forgot}
-          >
+          <button type="button" className={link} onClick={forgot}>
             Forgot Password?
           </button>
         )}
@@ -218,32 +182,20 @@ function Password({
       {/* PASSWORD INPUT */}
 
       <div className={field}>
-        <LockKeyhole
-          className={icon}
-          strokeWidth={1.6}
-          aria-hidden
-        />
+        <LockKeyhole className={icon} strokeWidth={1.6} aria-hidden />
 
         <input
           id={id}
           name={id}
           type={show ? "text" : "password"}
           required
-          autoComplete={
-            id === "password"
-              ? "current-password"
-              : "new-password"
-          }
+          autoComplete={id === "password" ? "current-password" : "new-password"}
           placeholder={
-            id === "confirm"
-              ? "Re-enter password"
-              : "Enter password"
+            id === "confirm" ? "Re-enter password" : "Enter password"
           }
           className={`${input} pr-14`}
           value={value}
-          onChange={(event) =>
-            change(event.target.value)
-          }
+          onChange={(event) => change(event.target.value)}
         />
 
         {/* SHOW HIDE PASSWORD */}
@@ -270,17 +222,10 @@ function Password({
             text-secondary
             hover:text-primary
           "
-          aria-label={
-            (show ? "Hide " : "Show ") +
-            name.toLowerCase()
-          }
+          aria-label={(show ? "Hide " : "Show ") + name.toLowerCase()}
           onClick={() => setShow(!show)}
         >
-          {show ? (
-            <EyeOff size={20} />
-          ) : (
-            <Eye size={20} />
-          )}
+          {show ? <EyeOff size={20} /> : <Eye size={20} />}
         </button>
       </div>
     </div>
@@ -300,36 +245,25 @@ export default function AccessForm() {
      STATES
   ======================================= */
 
-  const [step, setStep] =
-    useState<Step>("login");
+  const [step, setStep] = useState<Step>("login");
 
-  const [email, setEmail] =
-    useState("");
+  const [email, setEmail] = useState("");
 
-  const [password, setPassword] =
-    useState("");
+  const [password, setPassword] = useState("");
 
-  const [confirm, setConfirm] =
-    useState("");
+  const [confirm, setConfirm] = useState("");
 
-  const [otp, setOtp] =
-    useState("");
+  const [otp, setOtp] = useState("");
 
-  const [remember, setRemember] =
-    useState(false);
+  const [remember, setRemember] = useState(false);
 
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
-  const [busy, setBusy] = useState<
-    "submit" | "resend" | null
-  >(null);
+  const [busy, setBusy] = useState<"submit" | "resend" | null>(null);
 
-  const [wait, setWait] =
-    useState(0);
+  const [wait, setWait] = useState(0);
 
-  const [notice, setNotice] =
-    useState("");
+  const [notice, setNotice] = useState("");
 
   /* =======================================
      REFERENCES
@@ -337,21 +271,15 @@ export default function AccessForm() {
 
   const grant = useRef("");
 
-  const active =
-    useRef<AbortController | null>(null);
+  const active = useRef<AbortController | null>(null);
 
-  const title =
-    useRef<HTMLHeadingElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
 
   const login = step === "login";
 
   const done = step === "success";
 
-  const [
-    heading,
-    description,
-    action,
-  ] = screens[step];
+  const [heading, description, action] = screens[step];
 
   /* =======================================
      ROLE BASED REDIRECTION
@@ -359,7 +287,12 @@ export default function AccessForm() {
 
   useEffect(() => {
     if (user) {
-      router.replace(homeFor(user));
+      router.replace(
+        loginTarget(
+          user,
+          new URLSearchParams(window.location.search).get("next"),
+        ),
+      );
     }
   }, [user, router]);
 
@@ -368,24 +301,19 @@ export default function AccessForm() {
   ======================================= */
 
   useEffect(() => {
-    const frame = requestAnimationFrame(
-      () => {
-        try {
-          const saved =
-            localStorage.getItem(key);
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = localStorage.getItem(key);
 
-          if (saved) {
-            setEmail(
-              (current) => current || saved,
-            );
+        if (saved) {
+          setEmail((current) => current || saved);
 
-            setRemember(true);
-          }
-        } catch {
-          // Browser storage is optional.
+          setRemember(true);
         }
-      },
-    );
+      } catch {
+        // Browser storage is optional.
+      }
+    });
 
     return () => {
       cancelAnimationFrame(frame);
@@ -404,9 +332,7 @@ export default function AccessForm() {
     if (!wait) return;
 
     const timer = setTimeout(() => {
-      setWait((current) =>
-        Math.max(0, current - 1),
-      );
+      setWait((current) => Math.max(0, current - 1));
     }, 1000);
 
     return () => clearTimeout(timer);
@@ -439,11 +365,7 @@ export default function AccessForm() {
   ======================================= */
 
   async function run(resend = false) {
-    if (
-      active.current ||
-      user ||
-      user === undefined
-    ) {
+    if (active.current || user || user === undefined) {
       return;
     }
 
@@ -452,23 +374,17 @@ export default function AccessForm() {
       return;
     }
 
-    if (
-      (resend || step === "email") &&
-      wait
-    ) {
+    if ((resend || step === "email") && wait) {
       return;
     }
 
-    const controller =
-      new AbortController();
+    const controller = new AbortController();
 
     const { signal } = controller;
 
     active.current = controller;
 
-    setBusy(
-      resend ? "resend" : "submit",
-    );
+    setBusy(resend ? "resend" : "submit");
 
     setError("");
     setNotice("");
@@ -479,26 +395,17 @@ export default function AccessForm() {
       =================================== */
 
       if (login) {
-        const result = await authenticate(
-          email.trim(),
-          password,
-          signal,
-        );
+        const result = await authenticate(email.trim(), password, signal);
 
         if (!result) {
-          setError(
-            "Incorrect email or password.",
-          );
+          setError("Incorrect email or password.");
 
           return;
         }
 
         try {
           if (remember) {
-            localStorage.setItem(
-              key,
-              email.trim(),
-            );
+            localStorage.setItem(key, email.trim());
           } else {
             localStorage.removeItem(key);
           }
@@ -514,10 +421,7 @@ export default function AccessForm() {
       =================================== */
 
       if (step === "email" || resend) {
-        const sent = await sendCode(
-          email.trim(),
-          signal,
-        );
+        const sent = await sendCode(email.trim(), signal);
 
         if (!sent) {
           setError(
@@ -543,16 +447,10 @@ export default function AccessForm() {
       =================================== */
 
       if (step === "otp") {
-        const token = await confirmCode(
-          email.trim(),
-          otp,
-          signal,
-        );
+        const token = await confirmCode(email.trim(), otp, signal);
 
         if (!token) {
-          setError(
-            "Invalid or expired code.",
-          );
+          setError("Invalid or expired code.");
 
           setOtp("");
 
@@ -572,49 +470,36 @@ export default function AccessForm() {
 
       if (step === "password") {
         if (!validPassword(password)) {
-          setError(
-            "Meet all password requirements.",
-          );
+          setError("Meet all password requirements.");
 
           return;
         }
 
-        if (
-          new TextEncoder()
-            .encode(password)
-            .length > 72
-        ) {
-          setError(
-            "Use a password of at most 72 UTF-8 bytes.",
-          );
+        if (new TextEncoder().encode(password).length > 72) {
+          setError("Use a password of at most 72 UTF-8 bytes.");
 
           return;
         }
 
         if (password !== confirm) {
-          setError(
-            "Passwords do not match.",
-          );
+          setError("Passwords do not match.");
 
           return;
         }
 
-        const updated =
-          await updatePassword(
-            grant.current,
-            password,
-            confirm,
-            signal,
-          );
+        const updated = await updatePassword(
+          grant.current,
+          password,
+          confirm,
+          signal,
+        );
 
         if (updated) {
           move("success");
         } else {
           move("email");
 
-          setError(
-            "Reset session expired. Request a new code.",
-          );
+          setError("Reset session expired. Request a new code.");
         }
       }
     } catch (error) {
@@ -622,7 +507,7 @@ export default function AccessForm() {
         setError(
           error instanceof ApiError
             ? error.message
-            : "Unable to connect. Please try again.",
+            : "Unexpected sign-in error. Reload the page and retry.",
         );
       }
     } finally {
@@ -638,9 +523,7 @@ export default function AccessForm() {
      FORM SUBMISSION
   ======================================= */
 
-  function submit(
-    event: FormEvent<HTMLFormElement>,
-  ) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     void run();
@@ -771,19 +654,12 @@ export default function AccessForm() {
 
           {(login || step === "email") && (
             <div>
-              <label
-                htmlFor="email"
-                className={label}
-              >
+              <label htmlFor="email" className={label}>
                 Email address
               </label>
 
               <div className={field}>
-                <Mail
-                  className={icon}
-                  strokeWidth={1.6}
-                  aria-hidden
-                />
+                <Mail className={icon} strokeWidth={1.6} aria-hidden />
 
                 <input
                   id="email"
@@ -791,21 +667,13 @@ export default function AccessForm() {
                   type="email"
                   required
                   maxLength={254}
-                  autoComplete={
-                    login
-                      ? "username"
-                      : "email"
-                  }
+                  autoComplete={login ? "username" : "email"}
                   autoCapitalize="none"
                   spellCheck={false}
                   placeholder="Enter your email"
                   className={`${input} pr-4`}
                   value={email}
-                  onChange={(event) =>
-                    setEmail(
-                      event.target.value,
-                    )
-                  }
+                  onChange={(event) => setEmail(event.target.value)}
                 />
               </div>
             </div>
@@ -842,19 +710,14 @@ export default function AccessForm() {
                   gap-2
                 "
               >
-                <label
-                  htmlFor="otp"
-                  className={label}
-                >
+                <label htmlFor="otp" className={label}>
                   Enter OTP
                 </label>
 
                 <button
                   type="button"
                   className={link}
-                  onClick={() =>
-                    move("email")
-                  }
+                  onClick={() => move("email")}
                 >
                   Change email
                 </button>
@@ -887,11 +750,7 @@ export default function AccessForm() {
                 "
                 value={otp}
                 onChange={(event) =>
-                  setOtp(
-                    event.target.value
-                      .replace(/\D/g, "")
-                      .slice(0, 6),
-                  )
+                  setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
                 }
               />
             </div>
@@ -908,11 +767,7 @@ export default function AccessForm() {
                 change={setPassword}
               />
 
-              <Password
-                id="confirm"
-                value={confirm}
-                change={setConfirm}
-              />
+              <Password id="confirm" value={confirm} change={setConfirm} />
             </>
           )}
 
@@ -973,17 +828,11 @@ export default function AccessForm() {
                   aria-label="Remember me (email only)"
                   checked={remember}
                   onChange={(event) => {
-                    setRemember(
-                      event.target.checked,
-                    );
+                    setRemember(event.target.checked);
 
-                    if (
-                      !event.target.checked
-                    ) {
+                    if (!event.target.checked) {
                       try {
-                        localStorage.removeItem(
-                          key,
-                        );
+                        localStorage.removeItem(key);
                       } catch {
                         // Storage is optional.
                       }
@@ -1025,7 +874,6 @@ export default function AccessForm() {
                   "
                 />
               </span>
-
               Remember me
             </label>
           )}
@@ -1035,9 +883,7 @@ export default function AccessForm() {
           <button
             type="submit"
             disabled={
-              user === undefined ||
-              !!busy ||
-              (step === "email" && wait > 0)
+              user === undefined || !!busy || (step === "email" && wait > 0)
             }
             className="
               mt-1
@@ -1086,9 +932,7 @@ export default function AccessForm() {
                 "
               />
             ) : (
-              <ChevronRight
-                className="size-5"
-              />
+              <ChevronRight className="size-5" />
             )}
           </button>
 
@@ -1113,16 +957,12 @@ export default function AccessForm() {
 
                     data-[met=true]:text-success
                   "
-                  data-met={rule.test(
-                    password,
-                  )}
+                  data-met={rule.test(password)}
                 >
                   <CheckCheck size={18} />
 
                   <span className="sr-only">
-                    {rule.test(password)
-                      ? "Met"
-                      : "Required"}
+                    {rule.test(password) ? "Met" : "Required"}
                   </span>
 
                   {rule.label}
@@ -1139,9 +979,7 @@ export default function AccessForm() {
                 type="button"
                 className={link}
                 disabled={wait > 0}
-                onClick={() =>
-                  void run(true)
-                }
+                onClick={() => void run(true)}
               >
                 {busy === "resend"
                   ? "Sending…"
@@ -1150,10 +988,7 @@ export default function AccessForm() {
                     : "Resend OTP"}
               </button>
 
-              <p
-                role="status"
-                className="text-body-medium text-success"
-              >
+              <p role="status" className="text-body-medium text-success">
                 {notice}
               </p>
             </div>
@@ -1172,12 +1007,9 @@ export default function AccessForm() {
                 justify-center
                 gap-2
               `}
-              onClick={() =>
-                move("login")
-              }
+              onClick={() => move("login")}
             >
               <ArrowLeft size={18} />
-
               Back to login
             </button>
           )}
@@ -1185,9 +1017,7 @@ export default function AccessForm() {
 
         {/* HELP TEXT */}
 
-        {(login ||
-          step === "email" ||
-          step === "otp") && (
+        {(login || step === "email" || step === "otp") && (
           <p
             className="
               mt-4
@@ -1238,28 +1068,12 @@ export default function AccessForm() {
               [&_a:hover]:underline
             "
           >
-            {process.env
-              .NEXT_PUBLIC_PRIVACY_URL && (
-              <a
-                href={
-                  process.env
-                    .NEXT_PUBLIC_PRIVACY_URL
-                }
-              >
-                Privacy Policy
-              </a>
+            {process.env.NEXT_PUBLIC_PRIVACY_URL && (
+              <a href={process.env.NEXT_PUBLIC_PRIVACY_URL}>Privacy Policy</a>
             )}
 
-            {process.env
-              .NEXT_PUBLIC_TERMS_URL && (
-              <a
-                href={
-                  process.env
-                    .NEXT_PUBLIC_TERMS_URL
-                }
-              >
-                Terms of Service
-              </a>
+            {process.env.NEXT_PUBLIC_TERMS_URL && (
+              <a href={process.env.NEXT_PUBLIC_TERMS_URL}>Terms of Service</a>
             )}
           </span>
         </footer>

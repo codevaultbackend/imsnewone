@@ -2120,7 +2120,6 @@ function Records({
 
                   r.items,
 
-                  r.totalQuantity ??
                   r.totalQuantityDisplay,
 
                   display(r.supplierName),

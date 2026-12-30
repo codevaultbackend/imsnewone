@@ -51,6 +51,8 @@ import { createCustomer, createDocument, type Request } from "./operations";
 import { Customer, ActionForm, type Action } from "./Forms";
 import { download } from "./pdf";
 import "./sales.css";
+import Register from "./Register";
+import { blank } from "./model";
 
 type Props = {
   user: IMSUser;
@@ -104,7 +106,7 @@ export default function Sales(props: Props) {
       </Shell>
     );
   }
-  return <Workspace {...props} scope={scope} />;
+  return <Workspace key={JSON.stringify(scope)} {...props} scope={scope} />;
 }
 function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
   const key =
@@ -122,6 +124,8 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       ? (raw as Page)
       : "home";
   const referenceId = params.get("ref") || "";
+  const register =
+    (page === "PL" || (page === "SO" && !admin)) && referenceId !== "workflow";
   const [ledger, setLedger] = useState<Ledger>(() =>
     routes.documents ? empty : readLocal(key),
   );
@@ -170,6 +174,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
     serverPage,
   ]);
   useEffect(() => {
+    if (register) return;
     const controller = new AbortController();
     const timer = setTimeout(
       () =>
@@ -192,7 +197,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, term, company, branch, isAdmin, serverPage]);
+  }, [request, term, company, branch, isAdmin, serverPage, register]);
   useEffect(() => {
     if (!routes.documents) return;
     const controller = new AbortController();
@@ -334,7 +339,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
         }
       }
       close();
-      if (d) go(d.kind);
+      if (d) go(d.kind, "workflow");
       else if (wizard) choose(c);
       else reset();
       tell(
@@ -390,7 +395,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
         choose(c);
         if (!wizard) reset();
       }
-      if (d) go(d.kind);
+      if (d) go(d.kind, "workflow");
       tell(
         (d?.number || c?.name) +
           (routes.save
@@ -636,7 +641,14 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                           Make Pending PL
                         </button>
                       ) : (
-                        <button onClick={() => go("all", c.id)}>
+                        <button
+                          className={
+                            needed.length || g?.action_required_count
+                              ? "attention"
+                              : ""
+                          }
+                          onClick={() => go("all", c.id)}
+                        >
                           {needed.length || g?.action_required_count
                             ? "Action required"
                             : "All SO"}
@@ -647,9 +659,18 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                   {active && (
                     <tr>
                       <td className="nested" colSpan={7}>
-                        {orders.length
-                          ? details(orders, true)
-                          : "No sales orders for this customer."}
+                        {orders.length ? (
+                          <>
+                            {details(orders.slice(0, 2), true)}
+                            <div className="actions justify-end mt-4">
+                              <button onClick={() => go("all", c.id)}>
+                                View all SO →
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          "No sales orders for this customer."
+                        )}
                       </td>
                     </tr>
                   )}
@@ -958,128 +979,193 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 ))}
               </div>
             )}
-            {toolbar}
-            {page === "order" && order && (
-              <div className="row">
-                <button onClick={() => show(order)}>View Details</button>
-                {!admin &&
-                  kind === "PL" &&
-                  order.packable &&
-                  !child(order, "PL") && (
-                    <button
-                      className="primary"
-                      onClick={() => show(order, "PL")}
-                    >
-                      Create PL
-                    </button>
-                  )}
-              </div>
-            )}
-            {(dashboardError || documentError) && (
-              <div role="alert" className="row">
-                {documentError || dashboardError}
-                <button onClick={() => retry(reload + 1)}>Retry</button>
-              </div>
-            )}
-            {loading && kind === "SO" && <p role="status">Loading sales…</p>}
-            {length
-              ? grouped
-                ? customerTable()
-                : byClient
-                  ? details(filtered.slice(start, start + limit))
-                  : list()
-              : !loading &&
-                !dashboardError &&
-                !documentError && (
-                  <div className="box empty">
-                    {query || activeFilters || dates ? (
-                      <>
-                        <p>No matching records.</p>
-                        <button onClick={reset}>Clear filters</button>
-                      </>
-                    ) : (
-                      <>
-                        <p>
-                          {kind === "SO"
-                            ? "No sales orders to display."
-                            : "No " +
-                              names[kind].toLowerCase() +
-                              " records to display."}
-                        </p>
-                        {!routes.documents && kind !== "SO" && (
-                          <p>
-                            {kind === "QT"
-                              ? "Only quotations created in this tab are listed."
-                              : "Only drafts from this tab are available."}
-                          </p>
-                        )}
-                        {(!admin || !["QT", "SO"].includes(kind)) && (
-                          <button
-                            onClick={() =>
-                              go(
-                                kind === "QT"
-                                  ? "quote"
-                                  : kind === "SO"
-                                    ? "create"
-                                    : "SO",
-                              )
-                            }
-                          >
-                            {kind === "QT"
-                              ? "Create Quotation"
-                              : kind === "SO"
-                                ? "Create Sale"
-                                : "All SO"}
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-            <footer>
-              <span>
-                Showing {length ? start + 1 : 0}–
-                {Math.min(start + limit, length)} of {length} records
-              </span>
+            {(page === "PL" || (page === "SO" && !admin)) && (
               <div className="actions">
                 <button
-                  aria-label="Previous page"
-                  disabled={current === 1}
-                  onClick={() => {
-                    expand(null);
-                    paginate(current - 1);
-                  }}
+                  aria-pressed={register}
+                  className={register ? "primary" : ""}
+                  onClick={() => go(page)}
                 >
-                  <ChevronLeft />
+                  Server records
                 </button>
-                {Array.from(
-                  { length: Math.min(3, last) },
-                  (_, i) => Math.max(1, Math.min(last - 2, current - 1)) + i,
-                ).map((n) => (
-                  <button
-                    key={n}
-                    className={n === current ? "primary" : ""}
-                    aria-current={n === current ? "page" : undefined}
-                    onClick={() => {
-                      expand(null);
-                      paginate(n);
-                    }}
-                  >
-                    {n}
-                  </button>
-                ))}
                 <button
-                  aria-label="Next page"
-                  disabled={current === last}
-                  onClick={() => {
-                    expand(null);
-                    paginate(current + 1);
-                  }}
+                  aria-pressed={!register}
+                  className={!register ? "primary" : ""}
+                  onClick={() => go(page, "workflow")}
                 >
-                  <ChevronRight />
+                  Workflow &amp; drafts
                 </button>
               </div>
-            </footer>
+            )}
+            {register && (page === "PL" || page === "SO") ? (
+              <Register
+                key={page + referenceId}
+                kind={page}
+                scope={scope}
+                query={query}
+                search={find}
+                orderId={/^\d+$/.test(referenceId) ? referenceId : undefined}
+                viewLists={(id) => go("PL", id)}
+                draft={(r) => {
+                  if (!("total_amount" in r)) return;
+                  const id = String(r.id);
+                  show(
+                    {
+                      id,
+                      kind: "SO",
+                      number: r.so_number,
+                      so: r.so_number,
+                      orderId: id,
+                      parent: "",
+                      date: r.created_at.slice(0, 10),
+                      customer: {
+                        ...blank,
+                        id: String(r.client_id),
+                        name: r.customer_name,
+                      },
+                      lines: [],
+                      value: r.total_amount,
+                      status: r.status,
+                      note: r.remarks || "",
+                      po: r.customer_po_number || "",
+                      eway: "",
+                      pending: true,
+                      packable: true,
+                      draft: false,
+                    },
+                    "PL",
+                  );
+                }}
+              />
+            ) : (
+              <>
+                {toolbar}
+                {page === "order" && order && (
+                  <div className="row">
+                    <button onClick={() => show(order)}>View Details</button>
+                    {!admin &&
+                      kind === "PL" &&
+                      order.packable &&
+                      !child(order, "PL") && (
+                        <button
+                          className="primary"
+                          onClick={() => show(order, "PL")}
+                        >
+                          Create PL
+                        </button>
+                      )}
+                  </div>
+                )}
+                {(dashboardError || documentError) && (
+                  <div role="alert" className="row">
+                    {documentError || dashboardError}
+                    <button onClick={() => retry(reload + 1)}>Retry</button>
+                  </div>
+                )}
+                {loading && kind === "SO" && (
+                  <p role="status">Loading sales…</p>
+                )}
+                {length
+                  ? grouped
+                    ? customerTable()
+                    : byClient
+                      ? details(filtered.slice(start, start + limit))
+                      : list()
+                  : !loading &&
+                    !dashboardError &&
+                    !documentError && (
+                      <div className="box empty">
+                        {query || activeFilters || dates ? (
+                          <>
+                            <p>No matching records.</p>
+                            <button onClick={reset}>Clear filters</button>
+                          </>
+                        ) : (
+                          <>
+                            <p>
+                              {kind === "SO"
+                                ? "No sales orders to display."
+                                : "No " +
+                                  names[kind].toLowerCase() +
+                                  " records to display."}
+                            </p>
+                            {!routes.documents && kind !== "SO" && (
+                              <p>
+                                {kind === "QT"
+                                  ? "Only quotations created in this tab are listed."
+                                  : "Only drafts from this tab are available."}
+                              </p>
+                            )}
+                            {(!admin || !["QT", "SO"].includes(kind)) && (
+                              <button
+                                onClick={() =>
+                                  go(
+                                    kind === "QT"
+                                      ? "quote"
+                                      : kind === "SO"
+                                        ? "create"
+                                        : "SO",
+                                  )
+                                }
+                              >
+                                {kind === "QT"
+                                  ? "Create Quotation"
+                                  : kind === "SO"
+                                    ? "Create Sale"
+                                    : "All SO"}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                <footer>
+                  <span>
+                    Showing {length ? start + 1 : 0}–
+                    {Math.min(start + limit, length)} of {length} records
+                  </span>
+                  <div className="actions">
+                    <button
+                      aria-label="Previous page"
+                      disabled={current === 1}
+                      onClick={() => {
+                        expand(null);
+                        paginate(current - 1);
+                      }}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    {Array.from(
+                      { length: Math.min(3, last) },
+                      (_, i) =>
+                        Math.max(1, Math.min(last - 2, current - 1)) + i,
+                    ).map((n) => (
+                      <button
+                        key={n}
+                        className={n === current ? "primary" : ""}
+                        aria-current={n === current ? "page" : undefined}
+                        onClick={() => {
+                          expand(null);
+                          paginate(n);
+                        }}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                    <button
+                      aria-label="Next page"
+                      disabled={current === last}
+                      onClick={() => {
+                        expand(null);
+                        paginate(current + 1);
+                      }}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </div>
+                </footer>
+              </>
+            )}
           </>
         )}
       </section>

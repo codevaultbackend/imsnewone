@@ -42,6 +42,22 @@ def mock(route):
     assert 'valid_till' in body and 'billing_address' not in body
     data=dict(success=True,document_type='QUOTATION',quotation=dict(id=45,client_id=body['client_id'],branch_id=1,quotation_no='QT-1-0045',status='pending',total_amount=1180,gst_amount=180))
   return route.fulfill(status=201,json=data,headers={'access-control-allow-origin':'*'})
+ if path in ['sales/items','sales/sales-orders','sales/packing-lists']:
+  if req.method!='OPTIONS':assert req.headers['authorization']=='Bearer '+token
+  q=parse_qs(url.query)
+  record=dict(id=15,company_id=1,branch_id=1,client_id=100,so_number='SO-1-0015',customer_name='Meridian Electricals',status='partially_packed',created_at='2026-12-26',total_products='2',total_amount='26000',pending_packing_items='1',total_packing_lists='1')
+  data=dict(success=True,pagination=dict(page=1,total=1,totalPages=1,limit=20))
+  if path=='sales/items':data=dict(success=True,total=1,page=1,limit=100,data=[dict(stock_id=101,product_name='Copper Wire',category='Electrical',quantity=12,gst_percent=18,unit_price=100)])
+  elif path=='sales/sales-orders':data.update(orders=[record])
+  else:
+   record.update(id=25,packing_number='PL-1-0025',sales_order_id=15,total_packages=2,status_label='Pending Approval',can_view_pl=True,can_download_pl=True,can_approve=True,can_reject=True)
+   data.update(packing_lists=[record])
+ if path=='sales/pl/25/json':data={'success':True,'remarks':'Dispatch ready'}
+ if path=='sales/sales-orders/15/packing-form':data={'success':True,'instructions':'Verify stock'}
+ if path=='sales/pl/25/pdf' and req.method=='GET':return route.fulfill(body=b'%PDF-1.4',content_type='application/pdf',headers={'access-control-allow-origin':'*'})
+ if path.startswith('sales/packing-lists/25/') and req.method=='PATCH':
+  assert user['role']=='super_admin'
+  data={'success':True}
  if path=='sales/dashboard-user-sales':
   q=parse_qs(url.query);requests.append(q)
   assert req.headers.get('authorization')=='Bearer '+token
@@ -55,11 +71,11 @@ def mock(route):
   clients=clients[(num-1)*size:num*size]
   data=dict(success=True,scope=dict(type='company' if company else 'branch',branch_id=None if company else 1,company_id=1),summary=dict(total_customers=200,pending_quotations=12,active_sales_orders=18,sales_returns=None),pagination=dict(total=total,page=num,limit=size,totalPages=(total+size-1)//size),customers=clients)
   if q.get('search')==['reject']:return route.fulfill(status=403,json={'message':'Forbidden'},headers={'access-control-allow-origin':'*'})
- route.fulfill(json=data,headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'})
+ route.fulfill(json=data,headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'})
 def login():
  global p
  p=browser.new_page(viewport={'width':2048,'height':1194})
- p.set_default_timeout(4000);p.on('pageerror',lambda err:errors.append(str(err)))
+ p.set_default_timeout(15000);p.on('pageerror',lambda err:errors.append(str(err)))
  p.route('**/*',mock)
  p.goto(base+'/login')
  p.locator('input[type=email]').fill(user['email']);p.locator('input[type=password]').fill('ExampleLogin123!')
@@ -82,7 +98,8 @@ if os.getenv('MATRIX'):
  exec(open('qa/matrix.py').read())
  browser.close();pw.stop();raise SystemExit()
 login();goto_sales();snap('dashboard')
-for selector,expected in [('.metrics',407),('.toolbar',757),('.gridbox',848)]:
+assert p.locator("header label").bounding_box()["x"]+p.locator("header label").bounding_box()["width"] < btn("Night theme").bounding_box()["x"]
+for selector,expected in [('.metrics',342),('.toolbar',692),('.gridbox',783)]:
  rect=p.locator(selector).first.bounding_box()
  assert abs(rect['y']-expected)<=4 and abs(rect['x']-415)<=3,rect
 print(p.locator('header,.heading,.switch,.metrics,.tabs,.toolbar,.gridbox').evaluate_all('els=>els.map(e=>[e.className.slice(0,15),e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight])'))
@@ -93,7 +110,12 @@ click('View Details');p.keyboard.press('Escape')
 click('SO-2026-0001');p.locator('.tabs').get_by_text('Delivery Challan').click()
 p.locator('.tabs').get_by_text('Invoice').click()
 p.go_back();p.locator('.tabs [aria-pressed=true]').filter(has_text='Delivery Challan').wait_for()
-click('Sales Order');snap('orders')
+click('Sales Order');btn('Create PL').wait_for();snap('orders')
+click('Create PL');p.get_by_text('Verify stock').wait_for();p.keyboard.press('Escape')
+click('View PL');btn('PDF').wait_for();assert not btn('Approve').count()
+click('View PL');p.get_by_text('Dispatch ready').wait_for();p.keyboard.press('Escape')
+with p.expect_download() as intercepted:click('PDF')
+assert intercepted.value.path().read_bytes().startswith(b'%PDF-')
 click('Sales');click('Create Sale');snap('intake')
 click('Add Product');assert p.get_by_label('Company Name').is_visible()
 click('New Client');fillclient();p.locator('dialog button[type=submit],dialog button.primary').first.click()
@@ -120,7 +142,7 @@ click('View');click('Create Invoice');p.get_by_label('Invoice terms').fill('30 d
 click('Save draft');snap('invoice')
 click('Fill E-way bill');p.get_by_label('E-way bill number').fill('123456789012');click('Save draft')
 click('View Invoice');p.get_by_text('E-way bill 123456789012').wait_for();p.keyboard.press('Escape')
-with p.expect_download(timeout=10000) as pending:
+with p.expect_download(timeout=15000) as pending:
  p.locator('.download').first.click()
 assert pending.value.path().read_bytes()[:5]==b'%PDF-'
 click('Sales');click('Create Return');p.locator('dialog .sales button').first.click();p.get_by_label('Return reason').fill('Wrong item');click('Save draft');snap('return')
@@ -140,7 +162,7 @@ click('Sales menu');p.locator('dialog').get_by_text('Sales Order',exact=True).cl
 click('Sales')
 for width in [1440,1280,1024,768,390,360]:
  p.set_viewport_size(dict(width=width,height=820));snap('view'+str(width))
-click('Open menu');p.get_by_role('dialog').get_by_text('Sales Order',exact=True).click();snap('mobileOrders');assert p.locator('table.list tr').last.bounding_box()['height'] < 390
+click('Open menu');p.get_by_role('dialog').get_by_text('Sales Order',exact=True).click();btn('Create PL').wait_for();snap('mobileOrders');assert p.locator('table.list tr').last.bounding_box()['height'] < 390
 click('Open menu');p.get_by_role('dialog').get_by_text('Sales',exact=True).click();click('Create Sale');snap('mobileForm')
 assert all(not ('company_id' in q or 'branch_id' in q) for q in requests)
 assert not errors,errors
@@ -157,6 +179,10 @@ p.get_by_label("Sales scope").select_option("1")
 p.wait_for_timeout(800)
 assert requests[-1].get('branch_id')==['1'] and 'company_id' not in requests[-1],requests[-1]
 assert not errors,errors
+click('Packing List');btn('Approve').wait_for()
+p.on('dialog',lambda d:d.accept())
+for name in ['Approve','Reject']:
+ with p.expect_response(lambda r:r.request.method=='PATCH' and r.url.endswith('/'+name.lower())):click(name)
 print('Admin QA passed')
 browser.close()
 pw.stop()

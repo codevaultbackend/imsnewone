@@ -42,7 +42,7 @@ export default function Topbar({
       className={
         s.top +
         (search
-          ? " xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(240px,26%)_minmax(0,1fr)] xl:[&>button:last-child]:justify-self-end xl:[&>button:last-child]:max-w-full xl:[&>span]:truncate xl:[&>button_span]:truncate"
+          ? " xl:flex xl:[&>button:last-child]:justify-self-end xl:[&>button:last-child]:max-w-full xl:[&>span]:truncate xl:[&>button_span]:truncate"
           : "")
       }
     >

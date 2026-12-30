@@ -2,7 +2,7 @@ import { z } from "zod";
 import { protectedRequest } from "../auth/session";
 import type { IMSUser } from "../auth/contracts";
 import { scopeFor, today, type Person, type Doc } from "./model";
-import { getInventory, value, type Item } from "../inventory/api";
+import { value, type Item } from "../inventory/api";
 
 const positive = z.number().int().positive();
 const amount = z
@@ -17,6 +17,10 @@ const amount = z
 export type Stock = {
   id: number;
   name: string;
+  code?: string;
+  category?: string;
+  unit?: string;
+  hsn?: string;
   available?: number;
   tax?: number;
   rate?: number;
@@ -53,6 +57,12 @@ export function stock(row: Item): Stock | undefined {
   return {
     id,
     name: value(row, "product_name") || value(row, "item") || "Stock " + id,
+    code: [value(row, "item_code"), value(row, "sku"), value(row, "brand")]
+      .filter(Boolean)
+      .join(" · "),
+    category: value(row, "category"),
+    unit: value(row, "unit"),
+    hsn: value(row, "hsn"),
     status: (value(row, "stock_status") || value(row, "status")).toUpperCase(),
     available: optionalNumber(
       value(row, "available_quantity") ||
@@ -63,26 +73,43 @@ export function stock(row: Item): Stock | undefined {
       value(row, "gst_percent") || value(row, "gst_percentage"),
     ),
     rate: optionalNumber(
-      value(row, "rate") ||
-        value(row, "unit_price") ||
+      value(row, "unit_price") ||
+        value(row, "rate") ||
         value(row, "selling_price"),
     ),
   };
 }
 export async function catalog(user: IMSUser, signal: AbortSignal) {
   const branch = employee(user);
-  const rows: Stock[] = [];
-  for (let i = 1; ; i++) {
-    const result = await getInventory(user, i, signal);
-    if (result.store.id !== branch || !result.permissions.sales)
-      throw Error("Sales catalog unavailable for this store.");
-    for (const row of result.items) {
+  const rows = new Map<number, Stock>();
+  const schema = z.object({
+    success: z.literal(true),
+    total: z.number().int().nonnegative(),
+    page: positive,
+    limit: positive,
+    data: z.array(z.record(z.string(), z.unknown())),
+  });
+  for (let page = 1; ; page++) {
+    const r = schema.parse(
+      await protectedRequest("sales/items?page=" + page + "&limit=100", {
+        signal,
+      }),
+    );
+    if (r.page !== page || (!r.data.length && rows.size < r.total))
+      throw Error("Incomplete product list.");
+    for (const row of r.data) {
       const item = stock(row);
-      if (item) rows.push(item);
+      if (
+        !item ||
+        rows.has(item.id) ||
+        (row.branch_id != null && Number(row.branch_id) !== branch)
+      )
+        throw Error("Invalid sales product.");
+      rows.set(item.id, item);
     }
-    if (i >= result.pagination.total_pages) break;
+    if (page * r.limit >= r.total) break;
   }
-  return rows;
+  return [...rows.values()];
 }
 export function payload(
   client: Person,

@@ -29,7 +29,7 @@ for mask in ([] if os.getenv("MATRIX")=="admin" else [7,0,1,2,3,4,5,6]):
   assert not p.locator('main [role=alert]').count(),p.locator('main').inner_text()[:300]
   if label=='RFQ': assert btn('Create New RFQ').is_visible()==purchase
   if label=='Sales' and not inventory:
-   click('Create Sale');p.get_by_label('Company Name').select_option('100');click('Add Product');p.get_by_text('Enter stock IDs',exact=False).wait_for();click('Cancel')
+   click('Create Sale');p.get_by_label('Company Name').select_option('100');click('Add Product');p.get_by_text('Choose a stock ID',exact=False).wait_for();click('Cancel')
   for w in ([2048,1440,1280,1024,768,390,360] if mask==7 else [1440,360]):
    widthcheck(w,label)
    if mask==7 and w in (1440,360) and os.getenv('CAPTURE'):p.screenshot(path=os.path.join(os.environ['CAPTURE'],label+str(w)+'.png'),full_page=True)

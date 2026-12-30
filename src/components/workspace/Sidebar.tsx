@@ -31,7 +31,7 @@ type Props = Navigation & {
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <strong className={s.brand + " [&_svg]:size-[35px]!"} aria-label="IMS">
+    <strong className={s.brand} aria-label="IMS">
       <svg aria-hidden viewBox="0 0 40 40">
         <rect width="40" height="40" rx="10" fill="currentColor" />
         <path
@@ -82,8 +82,8 @@ export default function Sidebar({
         </div>
       )}
       {company && switchCompany && (
-        <div className={s.company}>
-          {!collapsed && <div>Current Company</div>}
+        <div className={s.company+" ims-switcher"}>
+          {!collapsed && <div>Your Company</div>}
           <button
             type="button"
             {...label("Switch company: " + company)}
@@ -113,7 +113,7 @@ export default function Sidebar({
             title={company}
             aria-label={company}
             className={
-              "flex items-center gap-3 rounded-[14px] border border-stroke p-3 font-medium xl:text-lg 2xl:min-h-[78px] 2xl:text-[22px] [&_span]:truncate" +
+              "flex items-center gap-3 rounded-[14px] border border-stroke p-3 font-medium [&_span]:truncate" +
               (collapsed ? " !p-1 justify-center" : "")
             }
           >

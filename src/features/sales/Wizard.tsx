@@ -47,21 +47,27 @@ export function Wizard({
     [extra, change] = useState<Extra>({}),
     [rows, edit] = useState([initial]),
     [stocks, load] = useState<Stock[]>([]),
-    [warning, warn] = useState(""),
+    [warning, warn] = useState("Loading products…"),
+    [attempt, retry] = useState(0),
+    [term, filter] = useState(""),
+    [category, chooseCategory] = useState(""),
     [problem, fail] = useState("");
   useEffect(() => {
-    if (!user.permissions.inventory) return;
+    if (!user.permissions.sales) return;
     const ctrl = new AbortController();
     catalog(user, ctrl.signal)
       .then((s) => {
-        if (!ctrl.signal.aborted) load(s);
+        if (!ctrl.signal.aborted) {
+          load(s);
+          warn(s.length ? "" : "No products available for this store.");
+        }
       })
       .catch(() => {
         if (!ctrl.signal.aborted)
-          warn("Catalog unavailable. Enter stock IDs for server validation.");
+          warn("Catalog unavailable. Retry before submitting.");
       });
     return () => ctrl.abort();
-  }, [user]);
+  }, [user, attempt]);
   const customers = clients.filter(
     (p) => p.type.toUpperCase() === "CUSTOMER" && /^\d+$/.test(p.id),
   );
@@ -101,6 +107,9 @@ export function Wizard({
       return;
     }
     try {
+      if (warning) return fail(warning);
+      if (rows.some((r) => !stocks.some((s) => s.id === Number(r.id))))
+        return fail("Choose a stock ID from this store.");
       const body = payload(c, direct, rows, values, stocks);
       if (step === 1) {
         go(2);
@@ -234,24 +243,70 @@ export function Wizard({
                 )}
             </div>
             {step === 1 && (
-              <p className="hint">
-                {warning ||
-                  (!stocks.length
-                    ? "Enter stock IDs from your store. "
-                    : "Choose a product by stock ID. ")}{" "}
-                Leave unit price blank to use the stock rate. GST comes from
-                stock.
-              </p>
+              <div className="stack">
+                {warning ? (
+                  <p role="status">
+                    {warning}{" "}
+                    {warning !== "Loading products…" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          warn("Loading products…");
+                          retry((n) => n + 1);
+                        }}
+                      >
+                        Retry catalog
+                      </button>
+                    )}
+                  </p>
+                ) : (
+                  <>
+                    <div className="row">
+                      <input
+                        type="search"
+                        aria-label="Find product"
+                        placeholder="Product, code, brand or SKU"
+                        value={term}
+                        onChange={(e) => filter(e.target.value)}
+                      />
+                      <select
+                        aria-label="Product category"
+                        value={category}
+                        onChange={(e) => chooseCategory(e.target.value)}
+                      >
+                        <option value="">All categories</option>
+                        {[
+                          ...new Set(
+                            stocks.map((s) => s.category).filter(Boolean),
+                          ),
+                        ].map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="hint">
+                      Choose a stock ID. Leave price blank to use the listed
+                      rate.
+                    </p>
+                  </>
+                )}
+              </div>
             )}
             <datalist id="stock-options">
               {stocks
                 .filter(
-                  (v) =>
-                    (!v.status || v.status === "GOOD") && v.available !== 0,
+                  (s) =>
+                    (!s.status || s.status === "GOOD") &&
+                    s.available !== 0 &&
+                    (!category || s.category === category) &&
+                    [s.name, s.code, s.id]
+                      .join(" ")
+                      .toLowerCase()
+                      .includes(term.trim().toLowerCase()),
                 )
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.code}
                   </option>
                 ))}
             </datalist>
@@ -262,6 +317,7 @@ export function Wizard({
                   <label>
                     Stock ID
                     <input
+                      aria-label="Stock ID"
                       list="stock-options"
                       inputMode="numeric"
                       pattern="[1-9][0-9]*"
@@ -314,7 +370,15 @@ export function Wizard({
                   </button>
                   {v && (
                     <small>
-                      {v.name} · {v.status}{" "}
+                      {[
+                        v.name,
+                        v.code,
+                        v.unit,
+                        v.hsn && "HSN " + v.hsn,
+                        v.status,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       {v.available != null ? " · Available " + v.available : ""}
                     </small>
                   )}

@@ -137,7 +137,7 @@ main > .sales {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gap);
-  margin-top: clamp(20px, 3.12vw, 68px);
+  margin-top: 0;
   margin-bottom: clamp(4px, 0.46vw, 10px);
 }
 .sales .metrics .box {
@@ -683,7 +683,7 @@ main > .sales {
     --gap: clamp(24px, 1.67vw, 36px);
   }
   .sales .metrics {
-    margin-top: clamp(20px, 3.18vw, 68px);
+    margin-top: 0;
   }
   .sales .fields {
     row-gap: 1.35vw;
@@ -921,4 +921,72 @@ main > .sales {
 .sales button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+.sales button.attention {
+  background: #fff4e8;
+  color: #bd5906;
+  border-color: transparent;
+  border-radius: 99px;
+}
+.sales .metrics .plain {
+  color: var(--color-tertiary);
+}
+.sales .metrics .plain strong {
+  color: var(--color-ink);
+}
+.sales .actions input {
+  max-width: 100%;
+}
+.sales .actions label {
+  min-width: 0;
+}
+.sales .actions label input {
+  display: block;
+}
+.sales dl > div {
+  padding: 0.45rem 0;
+  border-bottom: var(--line);
+  overflow-wrap: anywhere;
+}
+.sales dd {
+  margin-left: 0.6rem;
+}
+.sales-nav button:not(:first-child):not([aria-current]):not(:hover) {
+  color: var(--color-tertiary);
+}
+.sales table .actions.justify-end {
+  justify-content: flex-end;
+}
+.sales .register-filters {
+  align-items: end;
+  gap: 12px;
+}
+.sales .register-filters > input {
+  flex: 1 1 280px;
+}
+.sales .register-filters > select {
+  width: auto;
+}
+.sales .register-filters label {
+  flex: 1 1 145px;
+  font-size: var(--small);
+}
+.sales .register-filters label input {
+  width: 100%;
+}
+.sales .register-grid tbody td .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sales .register-grid tr > :last-child {
+  width: 24%;
+}
+@media (max-width: 740px) {
+  .sales .gridbox table.register-grid tr > td:first-child {
+    display: flex;
+    font-weight: 600;
+  }
+  .sales .register-grid tbody td .actions {
+    justify-content: flex-start;
+  }
 }

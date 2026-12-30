@@ -18,6 +18,7 @@ export type MenuItem = { label: string; icon: LucideIcon; active: boolean } & (
 );
 export type Navigation = {
   items: MenuItem[];
+  subMenu?: { parent: string; links: MenuItem[] };
   company?: string;
   switchCompany?: () => void;
 };
@@ -47,6 +48,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 export default function Sidebar({
   items,
+  subMenu,
   company,
   switchCompany,
   close,
@@ -109,7 +111,10 @@ export default function Sidebar({
           )}
           <div
             title={company}
-            className={"flex items-center gap-3 rounded-[14px] border border-stroke p-3 font-medium xl:text-lg 2xl:min-h-[78px] 2xl:text-[22px] [&_span]:truncate" + (collapsed ? " !p-1 justify-center" : "")}
+            className={
+              "flex items-center gap-3 rounded-[14px] border border-stroke p-3 font-medium xl:text-lg 2xl:min-h-[78px] 2xl:text-[22px] [&_span]:truncate" +
+              (collapsed ? " !p-1 justify-center" : "")
+            }
           >
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
               {company.trim().slice(0, 1).toUpperCase()}
@@ -129,6 +134,38 @@ export default function Sidebar({
           ...label(item.label),
           "aria-current": item.active ? ("page" as const) : undefined,
         };
+        if (subMenu?.parent === item.label && "action" in item)
+          return (
+            <div key={item.label} className="sales-nav">
+              <button
+                type="button"
+                {...props}
+                onClick={() => {
+                  item.action();
+                  close();
+                }}
+              >
+                {content}
+              </button>
+              {!collapsed &&
+                subMenu.links.map(
+                  (sub) =>
+                    "action" in sub && (
+                      <button
+                        key={sub.label}
+                        type="button"
+                        aria-current={sub.active ? "page" : undefined}
+                        onClick={() => {
+                          sub.action();
+                          close();
+                        }}
+                      >
+                        {sub.label}
+                      </button>
+                    ),
+                )}
+            </div>
+          );
         return "href" in item ? (
           <Link key={item.href} href={item.href} {...props} onClick={close}>
             {content}

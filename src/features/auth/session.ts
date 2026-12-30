@@ -46,7 +46,16 @@ function clearSession() {
     window.removeEventListener("storage", onOtherTab);
     document.removeEventListener("visibilitychange", checkExpiry);
   }
-  if (old) notify();
+  if (old) {
+    try {
+      for (const key of Object.keys(sessionStorage))
+        if (key.startsWith("ims.sales." + old.user.id + "."))
+          sessionStorage.removeItem(key);
+    } catch {
+      /* Storage is optional. */
+    }
+    notify();
+  }
 }
 export function signOut() {
   const id = active?.user.id;

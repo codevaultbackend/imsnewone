@@ -118,37 +118,26 @@ export default function Editor({
     fail("");
     search("");
   }
- async function importFile(f: File) {
-  lock(true);
-  fail("");
-
-  try {
-    if (!/\.xlsx$/i.test(f.name) || f.size > 2097152) {
-      throw new Error("Choose an .xlsx file up to 2 MB.");
+  async function importFile(f: File) {
+    lock(true);
+    fail("");
+    try {
+      if (!/\.xlsx$/i.test(f.name) || f.size > 2097152)
+        throw Error("Choose an .xlsx file up to 2 MB.");
+      const { readSheet } = await import("read-excel-file/browser");
+      const imported = spreadsheet(await readSheet(f, { worker: false }));
+      const used = lines.filter(
+        (l) => l.name || l.spec || l.qty || l.unit || l.code,
+      );
+      if (used.length + imported.length > 500)
+        throw Error("Keep up to 500 rows per RFQ.");
+      setLines([...used, ...imported]);
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      lock(false);
     }
-
-    const { default: readXlsxFile } = await import(
-      "read-excel-file/browser"
-    );
-
-    const rows = await readXlsxFile(f);
-    const imported = spreadsheet(rows);
-
-    const used = lines.filter(
-      (l) => l.name || l.spec || l.qty || l.unit || l.code
-    );
-
-    if (used.length + imported.length > 500) {
-      throw new Error("Keep up to 500 rows per RFQ.");
-    }
-
-    setLines([...used, ...imported]);
-  } catch (e: unknown) {
-    fail(message(e));
-  } finally {
-    lock(false);
   }
-}
   function next() {
     try {
       linesToItems(lines);

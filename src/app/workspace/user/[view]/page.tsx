@@ -1,5 +1,6 @@
 "use client";
 
+import Sales from "@/features/sales/Sales";
 import Procurement from "@/features/purchase/Procurement";
 import { useParams } from "next/navigation";
 import { useSessionUser } from "@/features/auth/session";
@@ -24,6 +25,7 @@ export default function UserView() {
   ]);
   if (current === "rfq" || current === "grn" || current === "purchase")
     return <Procurement key={key} user={user} view={current} />;
+  if (current === "sales") return <Sales key={key} user={user} />;
   if (current === "inventory") return <Inventory key={key} user={user} />;
   return current && current !== "reports" ? (
     <EmployeeModule key={key} user={user} current={current} />

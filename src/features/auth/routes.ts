@@ -13,7 +13,7 @@ export const labels: Record<Permission, string> = {
 export const adminHome = "/workspace/super-admin";
 export const userRoot = "/workspace/user";
 export const employeeRoot = userRoot + "/dashboard";
-export const views = ["dashboard", "stores", "employees"] as const;
+export const views = ["dashboard", "stores", "employees", "sales"] as const;
 export const featureNames = {
   inventory: "Inventory",
   rfq: "RFQ",

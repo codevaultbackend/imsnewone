@@ -12,6 +12,7 @@ import {
   Plus,
   Eye,
 } from "lucide-react";
+import Sales from "../sales/Sales";
 import Shell from "@/components/workspace/Shell";
 import Dialog from "@/components/workspace/Dialog";
 import type { IMSUser } from "@/features/auth/contracts";
@@ -74,20 +75,42 @@ function CompanyScreen({
     search("");
     router.push(company ? companyUrl(company.id, next, bid) : adminHome);
   }
-  const items = ["Dashboard", "Store Overview", "Employee Management"].map(
-    (label, i) => ({
-      label,
-      icon: [LayoutDashboard, ChartColumnIncreasing, Users][i],
-      active: i === view,
-      href: current
-        ? companyUrl(
-            current.id,
-            i,
-            Number.isSafeInteger(store) && store > 0 ? store : undefined,
-          )
-        : adminHome,
-    }),
-  );
+  const items = [
+    "Dashboard",
+    "Store Overview",
+    "Employee Management",
+    "Sales",
+  ].map((label, i) => ({
+    label,
+    icon: [
+      LayoutDashboard,
+      ChartColumnIncreasing,
+      Users,
+      ChartColumnIncreasing,
+    ][i],
+    active: i === view,
+    href: current
+      ? companyUrl(
+          current.id,
+          i,
+          Number.isSafeInteger(store) && store > 0 ? store : undefined,
+        )
+      : adminHome,
+  }));
+  if (current && view === 3)
+    return (
+      <Sales
+        key={current.id + ":" + store}
+        user={user}
+        admin={{
+          id: current.id,
+          name: current.company_name,
+          branch: Number.isSafeInteger(store) && store > 0 ? store : undefined,
+          items,
+          switchCompany: () => navigate(),
+        }}
+      />
+    );
   const filtered = list.filter((c) =>
     [c.company_name, c.company_code, c.email, c.gst_number]
       .join(" ")

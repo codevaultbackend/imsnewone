@@ -1,0 +1,867 @@
+.sales,
+.sales-nav {
+  --gap: var(--spacing-section);
+  --pad: var(--spacing-rfq-pad);
+  --small: var(--text-grid);
+  --body: var(--text-control);
+  --h: var(--spacing-control);
+  --line: 1px solid var(--color-stroke);
+  --round: var(--radius-control);
+  font-size: var(--body);
+  line-height: 1.42;
+  min-width: 0;
+  color: var(--color-ink);
+}
+.sales.stack,
+.sales .stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+main > .sales {
+  min-height: calc(100dvh - clamp(148px, 10vw, 214px));
+}
+.sales .row,
+.sales .actions,
+.sales .heading,
+.sales button,
+.sales .btn,
+.sales-nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  flex-wrap: wrap;
+}
+.sales .row {
+  justify-content: space-between;
+}
+.sales .heading {
+  font-size: var(--text-page);
+  line-height: 1.3;
+  font-weight: 500;
+  gap: var(--spacing-ledger-gap);
+}
+.sales button,
+.sales .btn,
+.sales input,
+.sales select,
+.sales .toolbar label {
+  min-height: var(--h);
+  border: var(--line);
+  border-radius: var(--round);
+  padding: 0 var(--pad);
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+.sales button,
+.sales .btn {
+  justify-content: center;
+  gap: 0.55em;
+  font-weight: 500;
+  transition: background 0.15s;
+  flex-wrap: nowrap;
+}
+.sales button:hover,
+.sales .btn:hover,
+.sales .toolbar button[aria-pressed="true"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.sales button.primary {
+  color: var(--color-white);
+  background: var(--color-primary);
+  border-color: transparent;
+}
+.sales button.primary:hover {
+  background: var(--color-primary-hover);
+  color: #fff;
+}
+.sales .plain {
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  font-weight: inherit;
+  text-align: left;
+  justify-content: flex-start;
+}
+.sales .plain:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.sales .box,
+.sales .gridbox {
+  border: var(--line);
+  border-radius: var(--radius-panel);
+  padding: var(--spacing-panel);
+  min-width: 0;
+}
+.sales .gridbox {
+  overflow: auto;
+  padding: 0;
+  max-width: 100%;
+}
+.sales .empty {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  color: var(--color-secondary);
+}
+.sales .switch {
+  display: flex;
+  align-self: flex-start;
+  border-radius: 100px;
+  padding: clamp(4px, 0.28vw, 6px);
+  background: var(--color-off-white);
+}
+.sales .switch button,
+.sales .tabs button {
+  border: 0;
+  font-weight: 400;
+  color: var(--color-secondary);
+  font-size: var(--text-rfq-section);
+}
+.sales .switch button {
+  min-height: clamp(36px, 2.22vw, 46px);
+  border-radius: 100px;
+  width: clamp(108px, 7.25vw, 156px);
+  padding: 0;
+}
+.sales .switch button[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+.sales .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-top: clamp(20px, 3.12vw, 68px);
+  margin-bottom: clamp(4px, 0.46vw, 10px);
+}
+.sales .metrics .box {
+  position: relative;
+  padding: var(--pad);
+  display: flex;
+}
+.sales .metrics .plain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: var(--small);
+  gap: 0;
+  color: var(--color-secondary);
+}
+.sales .metrics span,
+.sales .heading span {
+  width: clamp(44px, 3.34vw, 70px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--color-primary-soft);
+  border-radius: var(--round);
+  color: var(--color-primary);
+  margin-bottom: var(--pad);
+}
+.sales .heading span {
+  background: var(--color-off-white);
+  color: inherit;
+  margin: 0;
+}
+.sales .metrics strong {
+  font-size: var(--text-page);
+  font-weight: 500;
+  color: var(--color-ink);
+  margin-top: 0.22em;
+  line-height: 1.27;
+}
+.sales .metrics .box > button + button {
+  position: absolute;
+  bottom: var(--pad);
+  right: var(--pad);
+  font-size: var(--small);
+  color: var(--color-secondary);
+  padding: 0 0.88em;
+  min-height: clamp(38px, 2.5vw, 52px);
+}
+.sales .tabs {
+  display: flex;
+  border-bottom: var(--line);
+  gap: clamp(10px, 0.8vw, 18px);
+  overflow: auto;
+}
+.sales .tabs button {
+  border-radius: 0;
+  padding: 0 1.74em;
+  min-width: clamp(100px, 7.56vw, 160px);
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.sales .tabs button[aria-pressed="true"] {
+  color: var(--color-ink);
+  border-color: currentColor;
+  font-weight: 500;
+}
+.sales .toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: min(100%, clamp(300px, 23.9vw, 500px));
+  font-size: var(--small);
+}
+.sales .toolbar input {
+  border: none;
+  padding: 0;
+  min-height: 0;
+  outline: none;
+}
+.sales .toolbar label:focus-within,
+.sales .company-input:focus-within {
+  outline: 2px solid var(--color-primary);
+}
+.sales .toolbar button {
+  font-weight: 400;
+}
+.sales svg.lucide,
+.sales-nav svg.lucide {
+  width: 1.25em;
+  height: 1.25em;
+  stroke-width: 1.7;
+}
+.sales .heading svg.lucide {
+  width: 1em;
+  height: 1em;
+}
+.sales .metrics svg.lucide {
+  width: 2em;
+  height: 2em;
+  stroke-width: 1.45;
+}
+.sales table {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sales th,
+.sales td {
+  padding: 0 0.6em;
+}
+.sales th {
+  height: var(--spacing-ledger-head);
+  background: var(--color-off-white);
+  font-weight: 500;
+  font-size: var(--small);
+}
+.sales td {
+  height: clamp(66px, 4.16vw, 88px);
+  border-top: var(--line);
+}
+.sales tbody:first-of-type tr:first-child > td {
+  border-top: 0;
+}
+.sales tr > :first-child {
+  padding-left: var(--pad);
+}
+.sales tr > :last-child {
+  padding-right: var(--pad);
+  width: 1%;
+}
+.sales table button,
+.sales .badge {
+  font-size: var(--small);
+  min-height: clamp(38px, 2.5vw, 52px);
+  padding: 0 0.95em;
+}
+.sales table .plain {
+  font-size: inherit;
+  min-height: 36px;
+  padding: 0;
+  font-weight: 500;
+  max-width: clamp(180px, 15vw, 345px);
+  white-space: normal;
+}
+.sales .download {
+  padding: 0;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  width: clamp(38px, 2.5vw, 52px);
+}
+.sales table .actions {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.sales .list tr > :nth-last-child(2) {
+  text-align: center;
+}
+.sales .list tr > :first-child {
+  width: 5%;
+}
+.sales .list.SO tr > :nth-child(2) {
+  width: 16%;
+}
+.sales .list.SO tr > :nth-child(3),
+.sales .list.SO tr > :nth-child(4) {
+  width: 15%;
+}
+.sales .list.SO tr > :nth-child(5) {
+  width: 9%;
+}
+.sales .details tr > :first-child {
+  width: 7%;
+}
+.sales .details tr > :nth-child(2) {
+  width: 21%;
+}
+.sales .details tr > :nth-child(3) {
+  width: 18%;
+}
+.sales .badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 100px;
+  background: var(--color-off-white);
+  color: var(--color-secondary);
+  font-weight: 500;
+}
+.sales .badge[data-state="approved"],
+.sales .badge[data-state="confirmed"] {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.sales .badge[data-state="completed"],
+.sales .badge[data-state="converted"] {
+  background: var(--color-purchased-soft);
+  color: var(--color-purchased);
+}
+.sales .customers > thead th:first-child {
+  width: 6.3%;
+}
+.sales .customers > thead th:nth-child(2) {
+  width: 23.5%;
+}
+.sales .customers > thead th:nth-child(3) {
+  width: 14%;
+}
+.sales .customers > thead th:nth-child(4) {
+  width: 16%;
+}
+.sales .customers > thead th:nth-child(5) {
+  width: 12.4%;
+}
+.sales .customers > thead th:last-child {
+  width: 16.3%;
+}
+.sales .summary td {
+  height: var(--spacing-rfq-row);
+}
+.sales .summary td:first-child button {
+  margin: auto;
+}
+.sales .summary small {
+  font-size: var(--small);
+  color: var(--color-text-tertiary);
+  line-height: 1.5;
+}
+.sales .summary td:last-child button {
+  border-radius: 100px;
+}
+.sales .summary[data-open="true"] {
+  outline: 1.5px solid currentColor;
+  outline-offset: -1.5px;
+  border-radius: var(--radius-panel);
+}
+.sales td.nested {
+  padding: var(--spacing-ledger-gap);
+  border: 0;
+}
+.sales footer {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  color: var(--color-secondary);
+  padding-bottom: var(--pad);
+}
+.sales footer .actions {
+  gap: 0.56em;
+  grid-column: 2;
+}
+.sales footer button {
+  min-height: clamp(38px, 2.22vw, 46px);
+  aspect-ratio: 1;
+  background: var(--color-off-white);
+  border: 0;
+  padding: 0;
+  font-weight: 400;
+}
+.sales .steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  font-size: var(--small);
+  color: var(--color-secondary);
+}
+.sales .steps div:before,
+.sales .steps span:before {
+  content: "";
+  display: block;
+  background: var(--color-off-white);
+  height: clamp(6px, 0.55vw, 12px);
+  border-radius: 99px;
+  margin-bottom: 0.68em;
+}
+.sales .steps span {
+  display: flex;
+  align-items: center;
+  gap: 0.68em;
+}
+.sales .steps span:before {
+  height: 1.55em;
+  width: 1.55em;
+  margin: 0;
+  border: 1px solid;
+  background: transparent;
+}
+.sales .steps [data-active="true"]:before {
+  background: var(--color-primary);
+}
+.sales .steps [data-active="true"] span:before {
+  border: 0.22em solid var(--color-primary);
+}
+.sales label {
+  display: grid;
+  gap: 0.54em;
+  font-size: var(--text-rfq-section);
+  min-width: 0;
+}
+.sales input,
+.sales select {
+  width: 100%;
+  font-size: var(--body);
+  padding: 0 0.8em;
+}
+.sales input::placeholder {
+  color: var(--color-placeholder);
+}
+.sales .fields,
+.sales.fields,
+.sales .product {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(20px, 1.4vw, 30px) var(--gap);
+}
+.sales .product {
+  grid-template-columns: 2fr repeat(3, 1fr) auto;
+  align-items: end;
+  gap: 0.65em;
+}
+.sales .company-input {
+  display: flex;
+  align-items: center;
+  border: var(--line);
+  border-radius: var(--round);
+  padding-right: 5px;
+}
+.sales .company-input input {
+  border: 0;
+  min-height: calc(var(--h) - 2px);
+  outline: none;
+}
+.sales .company-input button {
+  font-size: var(--small);
+  white-space: nowrap;
+  min-height: calc(var(--h) - 12px);
+  background: var(--color-off-white);
+  gap: 4px;
+}
+.sales .wizard .actions,
+.sales .wizard .btn,
+.sales .wizard > .row > button {
+  font-size: var(--text-rfq-section);
+}
+dialog .sales {
+  --gap: 16px;
+  --pad: 14px;
+  --h: 44px;
+  --body: 15px;
+  --small: 14px;
+}
+dialog .sales label {
+  font-size: 15px;
+}
+dialog .sales .product {
+  grid-template-columns: 1fr 1fr;
+}
+dialog .sales.fields {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.sales [role="alert"] {
+  color: var(--color-danger);
+}
+.sales .notice {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  padding: 1em;
+  border-radius: var(--round);
+}
+.sales-nav button {
+  width: 100%;
+  color: var(--color-secondary);
+  padding: 0.58em 1.2em;
+  gap: 1em;
+  min-height: 2.5em;
+}
+.sales-nav button:first-child {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--round);
+  font-weight: 500;
+  min-height: 2.85em;
+}
+.sales-nav button + button {
+  position: relative;
+  padding-left: 2em;
+}
+.sales-nav button + button:before {
+  content: "";
+  position: absolute;
+  left: 0.5em;
+  bottom: 50%;
+  width: 1em;
+  height: 100%;
+  border-left: 2px solid var(--color-off-white);
+  border-bottom: 2px solid var(--color-off-white);
+  border-bottom-left-radius: 12px;
+}
+.sales-nav button[aria-current="page"],
+.sales-nav button:hover {
+  color: var(--color-primary);
+}
+.sales-nav button[aria-current="page"]:before,
+.sales-nav button:has(~ [aria-current="page"]):before {
+  border-left-color: currentColor;
+}
+.sales-nav button[aria-current="page"]:before {
+  border-bottom-color: currentColor;
+}
+[data-compact="true"] .sales-nav button {
+  padding: 0;
+  justify-content: center;
+}
+.sales .section-menu {
+  display: none;
+}
+[data-collapsed="true"] .sales .section-menu {
+  display: flex;
+  justify-self: start;
+  align-self: flex-start;
+}
+@media (min-width: 1280px) {
+  div[data-night]:has(main > .sales) {
+    padding: 1.12vw;
+    gap: 1.12vw;
+  }
+  main:has(> .sales) {
+    gap: 2.22vw;
+  }
+  main:has(> .sales) > header {
+    min-height: 4.45vw;
+    padding: 8px 1vw;
+    font-size: var(--text-grid);
+  }
+  main:has(> .sales) > header label {
+    max-width: none;
+  }
+  main:has(> .sales) > header input {
+    min-height: var(--spacing-control);
+    font-size: var(--text-grid);
+  }
+  main:has(> .sales) > header button span {
+    font-size: var(--text-control);
+    font-weight: 500;
+  }
+  main:has(> .sales) > header small {
+    font-size: clamp(12px, 0.72vw, 15px);
+  }
+  div[data-collapsed="false"]:has(main > .sales) aside {
+    padding: 1.04vw;
+    top: 1.12vw;
+    height: calc(100dvh - 2.24vw);
+  }
+  aside nav:has(.sales-nav) {
+    font-size: var(--text-control);
+    gap: clamp(6px, 0.58vw, 12px);
+  }
+  aside nav[data-compact="false"]:has(.sales-nav) > a,
+  aside nav[data-compact="false"]:has(.sales-nav) > button {
+    min-height: 2.82em;
+    padding: 0.45em 1em;
+    gap: 1em;
+  }
+  aside nav:has(.sales-nav) > a svg.lucide,
+  aside nav:has(.sales-nav) > button svg.lucide {
+    width: 1.42em;
+    height: 1.42em;
+  }
+  aside nav[data-compact="false"]:has(.sales-nav) strong {
+    font-size: var(--text-page);
+    gap: 0.5em;
+  }
+  aside nav[data-compact="false"]:has(.sales-nav) strong svg {
+    width: 2.22vw !important;
+    height: 2.22vw !important;
+  }
+}
+@media (max-width: 1100px) {
+  .sales .metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0;
+  }
+  .sales .metrics .box > button + button {
+    font-size: 12px;
+  }
+  .sales .tabs button {
+    padding: 0 0.8em;
+  }
+  .sales .product {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .sales .fields {
+    grid-template-columns: 1fr;
+  }
+  .sales .metrics .box {
+    padding: 12px;
+  }
+  .sales .metrics .plain {
+    font-size: 12px;
+  }
+  .sales .metrics .box > button + button {
+    position: static;
+    margin-top: 6px;
+    padding: 0 0.5em;
+  }
+  .sales .metrics .box:last-child {
+    display: block;
+  }
+  .sales .row,
+  .sales .actions {
+    gap: 8px;
+  }
+  .sales .actions > button {
+    padding: 0 10px;
+  }
+  .sales .toolbar label {
+    width: 100%;
+  }
+  .sales footer {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sales .tabs {
+    gap: 0;
+  }
+  .sales .tabs button {
+    font-size: 14px;
+    min-width: 90px;
+  }
+  .sales .steps {
+    font-size: 12px;
+  }
+  .sales .steps span {
+    gap: 3px;
+  }
+  .sales .steps span:before {
+    width: 1em;
+    height: 1em;
+  }
+  .sales .company-input button {
+    padding: 0 6px;
+  }
+  .sales table .actions {
+    flex-wrap: nowrap;
+  }
+  .sales button.download {
+    padding: 0;
+  }
+  .sales .wizard > .row {
+    align-items: stretch;
+  }
+  .sales .wizard .actions {
+    font-size: 14px;
+  }
+}
+.sales .company-input {
+  margin-top: calc(var(--text-rfq-section) * 0.54);
+}
+.sales .company-input button {
+  flex-shrink: 0;
+}
+.sales table .plain {
+  font-weight: 400;
+}
+.sales .summary td:nth-child(2) button,
+.sales .details td:nth-child(2) button,
+.sales .list td:nth-child(2) button {
+  font-weight: 500;
+}
+.sales .list.SO tr > :nth-child(5) {
+  width: 10%;
+}
+.sales .list.SO tr > :last-child {
+  width: 16%;
+}
+.sales .list.SO tr > :last-child .actions {
+  min-width: clamp(182px, 11vw, 230px);
+}
+.sales .gridbox small {
+  color: var(--color-secondary);
+}
+.sales .gridbox .summary small {
+  color: var(--color-text-tertiary);
+}
+main > .sales {
+  min-height: calc(100dvh - clamp(150px, 9vw, 190px));
+}
+@media (min-width: 1280px) {
+  main > .sales {
+    min-height: calc(100dvh - 8.91vw);
+  }
+  .sales.stack,
+  .sales .stack {
+    --gap: clamp(24px, 1.67vw, 36px);
+  }
+  .sales .metrics {
+    margin-top: clamp(20px, 3.18vw, 68px);
+  }
+  .sales .fields {
+    row-gap: 1.35vw;
+  }
+}
+@media (max-width: 740px) {
+  .sales .gridbox {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .sales table,
+  .sales tbody {
+    display: grid;
+    min-width: 0;
+    white-space: normal;
+    gap: 12px;
+  }
+  .sales thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .sales table tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: var(--line);
+    border-radius: var(--radius-panel);
+    padding: 14px;
+    min-width: 0;
+  }
+  .sales table tr:not(.summary):has(.nested) {
+    padding: 0;
+    border: 0;
+  }
+  .sales table tr > td:nth-child(n) {
+    display: flex;
+    align-items: center;
+    min-height: 0;
+    justify-content: space-between;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    gap: 6px;
+  }
+  .sales table tr:not(.summary) > td:first-child {
+    display: none;
+  }
+  .sales table td[data-title]:before {
+    content: attr(data-title);
+    color: var(--color-secondary);
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .sales table .actions {
+    width: 100%;
+  }
+  .sales .summary {
+    position: relative;
+  }
+  .sales .summary td:first-child button {
+    position: absolute;
+    right: 14px;
+    top: 10px;
+  }
+  .sales table tr.summary > td:nth-child(2) {
+    display: block;
+    padding-right: 30px;
+  }
+  .sales tr.summary > :last-child button {
+    width: 100%;
+  }
+  .sales .details tr {
+    background: var(--color-primary-soft);
+  }
+  .sales .details button:not(.plain) {
+    background: var(--color-white);
+  }
+  .sales .details .plain {
+    max-width: 100%;
+  }
+  .sales .heading {
+    font-size: 22px;
+  }
+  .sales .summary[data-open="true"] {
+    outline: 1px solid var(--color-primary);
+  }
+  .sales .company-input input {
+    flex: 1;
+  }
+}
+@media (max-width: 740px) {
+  .sales table.list,
+  .sales table.details,
+  .sales table.customers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sales .gridbox table.list tr > td:nth-child(n),
+  .sales .gridbox table.details tr > td:nth-child(n) {
+    width: 100%;
+    min-width: 0;
+  }
+  .sales table.list tr > td:first-child,
+  .sales table.details tr > td:first-child {
+    display: none;
+  }
+  .sales table.list tr > td .plain {
+    max-width: 60%;
+    text-align: right;
+  }
+  .sales table tr > td[data-title="Status"] {
+    flex-wrap: wrap;
+  }
+  .sales .list.SO tr > :last-child .actions {
+    min-width: 0;
+  }
+}
+.sales-nav button:not(:first-child):has(~ [aria-current="page"]):before {
+  border-left-color: var(--color-primary);
+  border-bottom-left-radius: 0;
+}

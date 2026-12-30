@@ -560,62 +560,6 @@ dialog .sales.fields {
   justify-self: start;
   align-self: flex-start;
 }
-@media (min-width: 1280px) {
-  div[data-night]:has(main > .sales) {
-    padding: 1.12vw;
-    gap: 1.12vw;
-  }
-  main:has(> .sales) {
-    gap: 2.22vw;
-  }
-  main:has(> .sales) > header {
-    min-height: 4.45vw;
-    padding: 8px 1vw;
-    font-size: var(--text-grid);
-  }
-  main:has(> .sales) > header label {
-    max-width: none;
-  }
-  main:has(> .sales) > header input {
-    min-height: var(--spacing-control);
-    font-size: var(--text-grid);
-  }
-  main:has(> .sales) > header button span {
-    font-size: var(--text-control);
-    font-weight: 500;
-  }
-  main:has(> .sales) > header small {
-    font-size: clamp(12px, 0.72vw, 15px);
-  }
-  div[data-collapsed="false"]:has(main > .sales) aside {
-    padding: 1.04vw;
-    top: 1.12vw;
-    height: calc(100dvh - 2.24vw);
-  }
-  aside nav:has(.sales-nav) {
-    font-size: var(--text-control);
-    gap: clamp(6px, 0.58vw, 12px);
-  }
-  aside nav[data-compact="false"]:has(.sales-nav) > a,
-  aside nav[data-compact="false"]:has(.sales-nav) > button {
-    min-height: 2.82em;
-    padding: 0.45em 1em;
-    gap: 1em;
-  }
-  aside nav:has(.sales-nav) > a svg.lucide,
-  aside nav:has(.sales-nav) > button svg.lucide {
-    width: 1.42em;
-    height: 1.42em;
-  }
-  aside nav[data-compact="false"]:has(.sales-nav) strong {
-    font-size: var(--text-page);
-    gap: 0.5em;
-  }
-  aside nav[data-compact="false"]:has(.sales-nav) strong svg {
-    width: 2.22vw !important;
-    height: 2.22vw !important;
-  }
-}
 @media (max-width: 1100px) {
   .sales .metrics {
     grid-template-columns: 1fr 1fr;
@@ -864,4 +808,117 @@ main > .sales {
 .sales-nav button:not(:first-child):has(~ [aria-current="page"]):before {
   border-left-color: var(--color-primary);
   border-bottom-left-radius: 0;
+}
+.sales .direct {
+  display: flex;
+  align-items: center;
+  font-size: var(--body);
+  gap: 0.6em;
+}
+.sales .direct input {
+  width: 1.2em;
+  min-height: 0;
+  height: 1.2em;
+  accent-color: var(--color-primary);
+}
+.sales .company-input select {
+  flex: 1;
+  border: 0;
+  min-width: 0;
+  min-height: calc(var(--h) - 2px);
+}
+.sales .hint,
+.sales input[readonly] {
+  color: var(--color-secondary);
+}
+.sales input[readonly] {
+  background: var(--color-off-white);
+}
+.sales .stock-row,
+.sales .sale-totals {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.4fr 1fr auto;
+  align-items: end;
+  gap: var(--spacing-ledger-gap);
+}
+.sales .stock-row small {
+  grid-column: 1/-1;
+  font-size: var(--small);
+}
+.sales .sale-totals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--color-primary-soft);
+  padding: var(--pad);
+  border-radius: var(--round);
+}
+.sales .sale-totals small {
+  font-size: var(--small);
+  margin-bottom: 6px;
+}
+.sales .sale-totals strong {
+  font-weight: 500;
+}
+.sales .metrics .box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sales .metrics .box > button + button {
+  position: static;
+}
+.sales .metrics .box:has(button + button) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+.sales .metrics .box:has(button + button) .plain {
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (max-width: 1550px) {
+  .sales .metrics .box:has(button + button) {
+    display: flex;
+    align-items: flex-end;
+  }
+  .sales .metrics .box > button + button {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .sales .stock-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sales .sale-totals {
+    grid-template-columns: 1fr;
+  }
+  .sales .metrics .box:has(button + button) {
+    display: block;
+  }
+  .sales .metrics .box {
+    align-items: start;
+  }
+  .sales .sale-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sales .actions {
+    max-width: 100%;
+  }
+}
+.sales > .row > select {
+  max-width: min(100%, 440px);
+}
+.sales .metrics span {
+  width: var(--spacing-metric-icon);
+}
+.sales [aria-current="page"]:focus-visible,
+.sales button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }

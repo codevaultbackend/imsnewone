@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   ChevronDown,
@@ -15,6 +15,9 @@ import {
   PanelsTopLeft,
   ScrollText,
 } from "lucide-react";
+import { Data } from "../workspace/Data";
+import { stores, storePath } from "../workspace/management";
+import { companyUrl } from "../auth/routes";
 import Shell from "@/components/workspace/Shell";
 import type { MenuItem } from "@/components/workspace/Sidebar";
 import Dialog from "@/components/workspace/Dialog";
@@ -43,7 +46,9 @@ import {
   save,
   empty,
 } from "./api";
-import { Wizard, Customer, ActionForm, type Action } from "./Forms";
+import { Wizard } from "./Wizard";
+import { createCustomer, createDocument, type Request } from "./operations";
+import { Customer, ActionForm, type Action } from "./Forms";
 import { download } from "./pdf";
 import "./sales.css";
 
@@ -88,7 +93,16 @@ export default function Sales(props: Props) {
   try {
     scope = scopeFor(props.user, props.admin);
   } catch (e) {
-    return <p role="alert">{message(e)}</p>;
+    return (
+      <Shell
+        user={props.user}
+        title="Sales"
+        company={props.admin?.name || companyName(props.user)}
+        items={props.admin?.items || employeeMenu(props.user, "sales")}
+      >
+        <p role="alert">{message(e)}</p>
+      </Shell>
+    );
   }
   return <Workspace {...props} scope={scope} />;
 }
@@ -101,8 +115,12 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
     "." +
     (scope.branch || "all");
   const params = useSearchParams();
+  const router = useRouter();
   const raw = params.get("screen") || "home";
-  const page: Page = Object.hasOwn(pages, raw) ? (raw as Page) : "home";
+  const page: Page =
+    Object.hasOwn(pages, raw) && !(admin && ["create", "quote"].includes(raw))
+      ? (raw as Page)
+      : "home";
   const referenceId = params.get("ref") || "";
   const [ledger, setLedger] = useState<Ledger>(() =>
     routes.documents ? empty : readLocal(key),
@@ -135,7 +153,22 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
   const [ready, setReady] = useState(!routes.documents);
   const { company, branch, admin: isAdmin } = scope;
   const term = page === "home" && tab !== 1 ? query.trim() : "";
-  const request = JSON.stringify([term, reload, company, branch, isAdmin]);
+  const serverPage =
+    page === "home" &&
+    tab === 0 &&
+    !Object.values(applied).some(Boolean) &&
+    !ledger.clients.length &&
+    !ledger.records.length
+      ? offset
+      : undefined;
+  const request = JSON.stringify([
+    term,
+    reload,
+    company,
+    branch,
+    isAdmin,
+    serverPage,
+  ]);
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(
@@ -144,6 +177,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
           { company, branch, admin: isAdmin },
           term,
           controller.signal,
+          serverPage,
         )
           .then((data) => {
             if (!controller.signal.aborted) setRemote({ id: request, data });
@@ -158,7 +192,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, term, company, branch, isAdmin]);
+  }, [request, term, company, branch, isAdmin, serverPage]);
   useEffect(() => {
     if (!routes.documents) return;
     const controller = new AbortController();
@@ -187,8 +221,15 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       ]),
     ).values(),
   ];
+  const liveOrders = new Map(
+    groups.flatMap((g) => g.orders).map((o) => [o.id, o]),
+  );
   const records = [
-    ...ledger.records,
+    ...ledger.records.map((d) =>
+      d.kind === "SO" && liveOrders.has(d.id)
+        ? { ...d, ...liveOrders.get(d.id)!, lines: d.lines }
+        : d,
+    ),
     ...groups
       .flatMap((g) => g.orders)
       .filter(
@@ -259,10 +300,56 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
   const links: MenuItem[] = (["SO", "PL", "DC", "INV"] as const).map((p) => ({
     label: pages[p],
     active:
-      page === p || (p === "SO" && (byClient || wizard || page === "order")),
+      page === p ||
+      (p === "SO" && (byClient || wizard || page === "QT")) ||
+      (page === "order" && docTabs[tab] === p),
     icon: PanelsTopLeft,
     action: () => go(p),
   }));
+  async function send(p: Person, body?: Request) {
+    if (lock.current || admin) return;
+    lock.current = true;
+    wait(true);
+    fail("");
+    try {
+      const d = body ? await createDocument(user, p, body) : undefined;
+      const c = body ? p : await createCustomer(user, p);
+      const next = {
+        clients: [c, ...ledger.clients.filter((x) => x.id !== c.id)],
+        records: d
+          ? [
+              d,
+              ...ledger.records.filter(
+                (x) => x.kind !== d.kind || x.id !== d.id,
+              ),
+            ]
+          : ledger.records,
+      };
+      setLedger(next);
+      if (!routes.documents) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(next));
+        } catch {
+          /* API already committed */
+        }
+      }
+      close();
+      if (d) go(d.kind);
+      else if (wizard) choose(c);
+      else reset();
+      tell(
+        d
+          ? names[d.kind] + " created successfully · " + d.number
+          : "Client created successfully · " + c.code,
+      );
+      retry((v) => v + 1);
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      wait(false);
+      lock.current = false;
+    }
+  }
   async function commit(d?: Doc, c?: Person) {
     if (!ready || documentError)
       return fail("Documents are unavailable. Return to Sales and retry.");
@@ -321,8 +408,10 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
     close();
     act({ d, a });
   };
-  const child = (d: Doc, k: Kind) =>
-    records.find((v) => v.parent === d.id && v.kind === k);
+  const childrenById = new Map(
+    records.filter((v) => v.parent).map((v) => [v.parent + ":" + v.kind, v]),
+  );
+  const child = (d: Doc, k: Kind) => childrenById.get(d.id + ":" + k);
   const pending = (d: Doc) =>
     d.kind === "SO" ? d.pending && !child(d, "PL") : d.pending;
   const status = (d: Doc) =>
@@ -351,11 +440,18 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
         (grouped && !d.draft && !!term)) &&
       (!grouped || tab !== 2 || pending(d)),
   );
+  const byCustomer = new Map<string, Doc[]>();
+  for (const d of filtered) {
+    const group = byCustomer.get(d.customer.id) || [];
+    group.push(d);
+    byCustomer.set(d.customer.id, group);
+  }
+  const summaries = new Map(groups.map((g) => [g.customer.id, g.summary]));
   const visible = clients
     .map((c) => ({
       c,
-      orders: filtered.filter((d) => d.customer.id === c.id),
-      summary: groups.find((g) => g.customer.id === c.id)?.summary,
+      orders: byCustomer.get(c.id) || [],
+      summary: summaries.get(c.id),
     }))
     .filter(
       (g) =>
@@ -367,11 +463,22 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
           (!applied.client || applied.client === g.c.id) &&
           (matchesPerson(g.c) || !!g.summary)),
     );
-  const length = grouped ? visible.length : filtered.length,
+  const length =
+      serverPage && data
+        ? data.pagination.total
+        : grouped
+          ? visible.length
+          : filtered.length,
     limit = 5,
-    last = Math.max(1, Math.ceil(length / limit)),
+    last = Math.max(
+      1,
+      serverPage && data
+        ? data.pagination.totalPages
+        : Math.ceil(length / limit),
+    ),
     current = Math.min(offset, last),
     start = (current - 1) * limit;
+  const localStart = serverPage ? 0 : start;
   const s = data?.summary;
   const stats = [
     s?.total_customers,
@@ -392,7 +499,8 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
   }
   function mainAction(d: Doc) {
     const pl = child(d, "PL");
-    if (d.kind === "QT" && d.pending)
+    if (admin) return <button onClick={() => show(d)}>View</button>;
+    if (d.kind === "QT" && d.pending && d.draft)
       return <button onClick={() => show(d, "SO")}>Convert to SO</button>;
     if (d.kind === "SO" && pl)
       return <button onClick={() => go("order", d.id)}>View PL</button>;
@@ -468,9 +576,9 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
             </tr>
           </thead>
           {visible
-            .slice(start, start + limit)
+            .slice(localStart, localStart + limit)
             .map(({ c, orders, summary: g }) => {
-              const active = (expanded ?? visible[start]?.c.id) === c.id;
+              const active = (expanded ?? visible[localStart]?.c.id) === c.id;
               const needed = orders.filter(pending);
               const pl = needed.find((d) => d.packable);
               const sum = orders.reduce((v, d) => v + (d.value || 0), 0);
@@ -523,7 +631,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                       )}
                     </td>
                     <td>
-                      {pl && needed.length === 1 && !active ? (
+                      {!admin && pl && needed.length === 1 && !active ? (
                         <button onClick={() => show(pl, "PL")}>
                           Make Pending PL
                         </button>
@@ -659,7 +767,31 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
   const titleBar = (
     <div className="row">
       <h1 className="heading">{title}</h1>
-      {home && (
+      {home && admin && (
+        <Data path={storePath(admin.id)} schema={stores}>
+          {({ stores: available }) => (
+            <select
+              aria-label="Sales scope"
+              value={admin.branch || ""}
+              onChange={(e) =>
+                router.push(
+                  companyUrl(admin.id, 3, Number(e.target.value) || undefined),
+                )
+              }
+            >
+              <option value="">All stores · {admin.name}</option>
+              {available
+                .filter((x) => x.company_id === admin.id)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name} · {x.code}
+                  </option>
+                ))}
+            </select>
+          )}
+        </Data>
+      )}
+      {home && !admin && (
         <div className="actions">
           <button onClick={() => open("customer")}>
             <UserRound />
@@ -674,13 +806,13 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
           </button>
         </div>
       )}
-      {page === "QT" && (
+      {page === "QT" && !admin && (
         <button className="primary" onClick={() => go("quote")}>
           <Plus />
           Create Quotation
         </button>
       )}
-      {page === "RT" && (
+      {page === "RT" && !admin && (
         <button onClick={() => open("return")}>Create Return</button>
       )}
     </div>
@@ -737,14 +869,15 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       switchCompany={admin?.switchCompany}
       items={items}
       subMenu={{ parent: "Sales", links }}
-      search={{
-        query,
-        onQuery: (v) => {
-          if (wizard) go("home");
-          find(v);
-        },
-        placeholder: "Search sales",
-      }}
+      search={
+        wizard
+          ? undefined
+          : {
+              query,
+              onQuery: find,
+              placeholder: "Search sales",
+            }
+      }
     >
       <section className="sales stack">
         <button className="section-menu" onClick={() => open("menu")}>
@@ -759,11 +892,11 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
         {wizard ? (
           <Wizard
             key={page}
-            {...formProps}
+            busy={busy}
+            submit={send}
             error={popup ? "" : error}
             close={() => go("home")}
-            kind={page === "quote" ? "QT" : "SO"}
-            inventory={!admin && user.permissions.inventory}
+            user={user}
             clients={clients}
             selected={selected}
             set={choose}
@@ -802,7 +935,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                         {t}
                         <strong>{stats[i] ?? (loading ? "…" : "N/A")}</strong>
                       </button>
-                      {i === 3 && (
+                      {i === 3 && !admin && (
                         <button onClick={() => open("return")}>
                           Create Return
                         </button>
@@ -829,11 +962,17 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
             {page === "order" && order && (
               <div className="row">
                 <button onClick={() => show(order)}>View Details</button>
-                {kind === "PL" && order.packable && !child(order, "PL") && (
-                  <button className="primary" onClick={() => show(order, "PL")}>
-                    Create PL
-                  </button>
-                )}
+                {!admin &&
+                  kind === "PL" &&
+                  order.packable &&
+                  !child(order, "PL") && (
+                    <button
+                      className="primary"
+                      onClick={() => show(order, "PL")}
+                    >
+                      Create PL
+                    </button>
+                  )}
               </div>
             )}
             {(dashboardError || documentError) && (
@@ -849,7 +988,9 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 : byClient
                   ? details(filtered.slice(start, start + limit))
                   : list()
-              : !loading && (
+              : !loading &&
+                !dashboardError &&
+                !documentError && (
                   <div className="box empty">
                     {query || activeFilters || dates ? (
                       <>
@@ -866,25 +1007,31 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                               " records to display."}
                         </p>
                         {!routes.documents && kind !== "SO" && (
-                          <p>Only drafts from this tab are available.</p>
+                          <p>
+                            {kind === "QT"
+                              ? "Only quotations created in this tab are listed."
+                              : "Only drafts from this tab are available."}
+                          </p>
                         )}
-                        <button
-                          onClick={() =>
-                            go(
-                              kind === "QT"
-                                ? "quote"
-                                : kind === "SO"
-                                  ? "create"
-                                  : "SO",
-                            )
-                          }
-                        >
-                          {kind === "QT"
-                            ? "Create Quotation"
-                            : kind === "SO"
-                              ? "Create Sale"
-                              : "All SO"}
-                        </button>
+                        {(!admin || !["QT", "SO"].includes(kind)) && (
+                          <button
+                            onClick={() =>
+                              go(
+                                kind === "QT"
+                                  ? "quote"
+                                  : kind === "SO"
+                                    ? "create"
+                                    : "SO",
+                              )
+                            }
+                          >
+                            {kind === "QT"
+                              ? "Create Quotation"
+                              : kind === "SO"
+                                ? "Create Sale"
+                                : "All SO"}
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
@@ -898,7 +1045,10 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 <button
                   aria-label="Previous page"
                   disabled={current === 1}
-                  onClick={() => paginate(current - 1)}
+                  onClick={() => {
+                    expand(null);
+                    paginate(current - 1);
+                  }}
                 >
                   <ChevronLeft />
                 </button>
@@ -910,7 +1060,10 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                     key={n}
                     className={n === current ? "primary" : ""}
                     aria-current={n === current ? "page" : undefined}
-                    onClick={() => paginate(n)}
+                    onClick={() => {
+                      expand(null);
+                      paginate(n);
+                    }}
                   >
                     {n}
                   </button>
@@ -918,7 +1071,10 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 <button
                   aria-label="Next page"
                   disabled={current === last}
-                  onClick={() => paginate(current + 1)}
+                  onClick={() => {
+                    expand(null);
+                    paginate(current + 1);
+                  }}
                 >
                   <ChevronRight />
                 </button>
@@ -932,7 +1088,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
           close={formProps.close}
           busy={busy}
           error={error}
-          submit={(p) => commit(undefined, p)}
+          submit={(p) => send(p)}
         />
       )}
       {action && (
@@ -941,13 +1097,15 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
           d={action.d}
           action={action.a}
           next={
-            action.d.kind === "PL" &&
-            action.d.status === "approved" &&
-            !child(action.d, "DC")
-              ? () => show(action.d, "DC")
-              : action.d.kind === "DC" && !child(action.d, "INV")
-                ? () => show(action.d, "INV")
-                : undefined
+            admin
+              ? undefined
+              : action.d.kind === "PL" &&
+                  action.d.status === "approved" &&
+                  !child(action.d, "DC")
+                ? () => show(action.d, "DC")
+                : action.d.kind === "DC" && !child(action.d, "INV")
+                  ? () => show(action.d, "INV")
+                  : undefined
           }
         />
       )}

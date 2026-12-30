@@ -1,4 +1,12 @@
-import { ChartNoAxesColumnIncreasing, LayoutDashboard } from "lucide-react";
+import {
+  LayoutDashboard,
+  Boxes,
+  FileText,
+  PackageCheck,
+  ShoppingCart,
+  PanelsTopLeft,
+  ChartNoAxesCombined,
+} from "lucide-react";
 import {
   allowedFeatures,
   featureNames,
@@ -13,6 +21,14 @@ export function companyName(user: IMSUser) {
     (user.company_id ? "Company " + user.company_id : "Unassigned")
   );
 }
+const icons = {
+  inventory: Boxes,
+  rfq: FileText,
+  grn: PackageCheck,
+  purchase: ShoppingCart,
+  sales: PanelsTopLeft,
+  reports: ChartNoAxesCombined,
+};
 export function employeeMenu(user: IMSUser, current?: Feature) {
   return [
     {
@@ -24,7 +40,7 @@ export function employeeMenu(user: IMSUser, current?: Feature) {
     ...allowedFeatures(user).map((k) => ({
       label: featureNames[k],
       href: modulePath(k),
-      icon: ChartNoAxesColumnIncreasing,
+      icon: icons[k],
       active: k === current,
     })),
   ];

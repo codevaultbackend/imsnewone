@@ -9,7 +9,7 @@ import {
   type Ledger,
 } from "./model";
 export const routes = {
-  dashboard: "sales/sales/dashboard",
+  dashboard: "sales/dashboard-user-sales",
   documents: process.env.NEXT_PUBLIC_SALES_DOCUMENTS || "",
   save: process.env.NEXT_PUBLIC_SALES_SAVE || "",
   pdf: process.env.NEXT_PUBLIC_SALES_PDF || "",
@@ -18,9 +18,10 @@ export async function loadDashboard(
   s: Scope,
   search: string,
   signal: AbortSignal,
+  requestedPage?: number,
 ) {
   const q = params(s);
-  q.set("limit", "100");
+  q.set("limit", requestedPage ? "5" : "100");
   if (search) q.set("search", search);
   async function page(i: number) {
     q.set("page", String(i));
@@ -31,6 +32,7 @@ export async function loadDashboard(
       throw Error("Unexpected sales dashboard response.");
     return verify(parsed.data, s);
   }
+  if (requestedPage) return page(requestedPage);
   const result: Dashboard = await page(1);
   for (let i = 2; i <= result.pagination.totalPages; i++)
     result.customers.push(...(await page(i)).customers);

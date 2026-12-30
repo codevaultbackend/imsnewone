@@ -19,7 +19,22 @@ export default function Shell({
   search?: SearchProps;
 }) {
   const storageKey = "ims.sidebar.compact." + user.id;
-  const [night, setNight] = useState(false);
+  const themeKey = "ims.night." + user.id;
+  const [night, setNight] = useState(() => {
+    try {
+      return localStorage.getItem(themeKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function switchTheme() {
+    setNight(!night);
+    try {
+      localStorage.setItem(themeKey, night ? "0" : "1");
+    } catch {
+      /* Optional preference */
+    }
+  }
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(storageKey) === "1";
@@ -50,12 +65,7 @@ export default function Shell({
   const props = { ...navigation, settings, close };
   return (
     <div
-      className={
-        s.shell +
-        (user.role === "user"
-          ? " xl:p-[1.12vw] xl:gap-[1.12vw] xl:[&_aside]:p-4 xl:[&_aside]:top-[1.12vw] xl:[&_aside]:h-[calc(100dvh-2.24vw)] xl:[&_nav]:gap-[clamp(4px,1vh,12px)] xl:[&_nav>a]:min-h-11 xl:[&_nav>a]:py-2 xl:[&_nav>button]:py-2 xl:[&_header]:min-h-[4.45vw] xl:[&_header]:px-[1vw] xl:[&_header]:py-2 xl:data-[collapsed=true]:grid-cols-[80px_minmax(0,1fr)] xl:data-[collapsed=true]:[&_aside]:p-2 [&_header_input]:min-h-control [&_header]:text-grid [&_header_label]:max-w-none [&_header_b]:size-[clamp(38px,2.7vw,56px)] [&_header_button]:min-w-0 [&_header_button_span]:min-w-0 [&_header_button_span]:truncate [&_header_small]:truncate [&_aside]:[scrollbar-width:thin]"
-          : "")
-      }
+      className={s.shell + " ims-workspace"}
       data-night={night}
       data-collapsed={collapsed}
     >
@@ -65,7 +75,7 @@ export default function Shell({
       <main className={s.main}>
         <Topbar
           night={night}
-          switchTheme={() => setNight(!night)}
+          switchTheme={switchTheme}
           user={user}
           title={title}
           search={search}

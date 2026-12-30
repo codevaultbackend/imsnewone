@@ -105,7 +105,17 @@ export async function request(
     }
     if (status === 429)
       throw new ApiError("Too many requests. Wait before retrying.", status);
-    if (status === 403) throw new ApiError("Access denied.", status);
+    if (status === 403) {
+      const msg = error.response?.data?.message;
+      throw new ApiError(
+        path.startsWith("sales/") &&
+          typeof msg === "string" &&
+          msg.length <= 160
+          ? msg
+          : "Access denied.",
+        status,
+      );
+    }
     if (status === 401)
       throw new ApiError("Your session expired. Sign in again.", status);
     if (error.code === "ETIMEDOUT" || error.code === "ECONNABORTED")

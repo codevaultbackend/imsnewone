@@ -126,7 +126,7 @@ function Cards({ list, report }: { list: Store[]; report?: Summary }) {
       {labels.map((label, i) => {
         const Icon = (report ? icons : basic)[i];
         return (
-          <article className={s.metric} key={label}>
+          <article className={s.metric + " ims-metric"} key={label}>
             <Icon aria-hidden />
             <span>{label}</span>
             <strong>{amounts[i]}</strong>
@@ -155,7 +155,7 @@ function Inventory({ data, filter }: { data: Summary; filter: ReactNode }) {
 function Orders({ data }: { data: Summary }) {
   return (
     <div className={d.overview}>
-      <article className={s.metric}>
+      <article className={s.metric + " ims-metric"}>
         <Package aria-hidden />
         <span>Inventory value</span>
         <strong>{money.format(data.inventoryValue)}</strong>
@@ -196,7 +196,7 @@ function Team({ store, rows }: { store: Store; rows: Employee[] }) {
           "Inactive employees",
           "Store status",
         ].map((label, i) => (
-          <article className={s.metric} key={label}>
+          <article className={s.metric + " ims-metric"} key={label}>
             <Users aria-hidden />
             <span>{label}</span>
             <strong>

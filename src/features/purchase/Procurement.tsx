@@ -55,6 +55,7 @@ const cards = {
     ["Total RFQs", "totalRFQs"],
     ["Approved", "approvedRFQs"],
     ["Pending Approvals", "pendingRFQs"],
+    ["Rejected", "rejectedRFQs"],
   ],
   grn: [
     ["Total GRNs", "totalGRNs"],
@@ -450,7 +451,10 @@ export default function Procurement({
               )}
             </div>
             {!supplier && (
-              <div className={r.cards + " " + s.cards}>
+              <div
+                className={r.cards + " " + s.cards + " ims-ledger"}
+                data-kind={view}
+              >
                 {cards[view].map(([label, key], i) => {
                   const val =
                     summary[key] ??
@@ -468,7 +472,7 @@ export default function Procurement({
                             ? val.toLocaleString("en-IN")
                             : text(val)}
                         </strong>
-                        {purchase && i !== 1 && (
+                        {purchase && canBuy && i !== 1 && (
                           <button
                             className={button}
                             disabled

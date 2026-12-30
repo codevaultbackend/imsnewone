@@ -1,17 +1,9 @@
-import { useId, useState, type FormEvent } from "react";
-import {
-  ArrowLeft,
-  Check,
-  Plus,
-  Trash2,
-  SquareChartGantt,
-  X,
-} from "lucide-react";
-import Link from "next/link";
+import { useId, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+
 import Dialog from "@/components/workspace/Dialog";
 import {
   blank,
-  make,
   money,
   names,
   total,
@@ -85,7 +77,7 @@ export function ClientFields({
           value={p.type}
           onChange={(e) => set({ ...p, type: e.target.value })}
         >
-          {["To Branch", "Customer", "Dealer"].map((t) => (
+          {["Customer"].map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
@@ -162,20 +154,22 @@ export function Customer({
         className="sales fields single"
         onSubmit={(e) => {
           e.preventDefault();
-          const id = crypto.randomUUID();
-          submit({
-            ...p,
-            name: p.name.trim(),
-            id,
-            code: "C-" + id.slice(0, 8),
-          });
+          submit({ ...p, name: p.name.trim() });
         }}
       >
         <ClientFields value={p} set={set} />
+        <label>
+          PO Number (Optional)
+          <input
+            maxLength={2000}
+            value={p.po || ""}
+            onChange={(e) => set({ ...p, po: e.target.value })}
+          />
+        </label>
         <GST p={p} set={set} />
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
-          {saveLabel}
+          {busy ? "Creating…" : "Create Customer"}
         </button>
       </form>
     </Dialog>
@@ -289,134 +283,6 @@ type Base = {
   submit: (d: Doc) => void;
   error: string;
 };
-export function Wizard({
-  kind,
-  clients,
-  close,
-  busy,
-  submit,
-  error,
-  inventory,
-  create,
-  selected,
-  set,
-}: {
-  kind: "QT" | "SO";
-  clients: Person[];
-  inventory: boolean;
-  create: () => void;
-  selected?: Person;
-  set: (p: Person) => void;
-} & Base) {
-  const [step, go] = useState(0),
-    [po, setPO] = useState(""),
-    [lines, edit] = useState<Line[]>([initial]),
-    [note, notes] = useState("");
-  const p = selected || blank;
-  const [review, show] = useState<Doc>();
-  function next(e: FormEvent) {
-    e.preventDefault();
-    if (step === 2 && review) return submit(review);
-    if (step === 1)
-      show(
-        make(
-          kind,
-          { ...p, name: p.name.trim(), id: p.id || crypto.randomUUID() },
-          lines,
-          note,
-          po,
-        ),
-      );
-    go(step + 1);
-    window.scrollTo(0, 0);
-  }
-  return (
-    <form className="stack wizard" onSubmit={next}>
-      <h1 className="heading">
-        <span>
-          <SquareChartGantt />
-        </span>
-        {names[kind]}
-      </h1>
-      <div className="steps">
-        {["Client Intake", "Requirements", "Review"].map((title, i) => (
-          <div
-            key={title}
-            data-active={i <= step}
-            aria-current={i === step ? "step" : undefined}
-          >
-            <span>{title}</span>
-          </div>
-        ))}
-      </div>
-      <div className="box" key={step}>
-        {!step ? (
-          <div className="fields">
-            <ClientFields
-              value={p}
-              set={set}
-              clients={clients}
-              newClient={create}
-            />
-            <label>
-              P.O Number (Optional)
-              <input
-                placeholder="Type"
-                maxLength={60}
-                value={po}
-                onChange={(e) => setPO(e.target.value)}
-              />
-            </label>
-            <GST p={p} set={set} />
-          </div>
-        ) : step === 1 ? (
-          <div className="stack">
-            <Lines lines={lines} set={edit} />
-            <label>
-              Notes (Optional)
-              <input
-                maxLength={400}
-                value={note}
-                onChange={(e) => notes(e.target.value)}
-              />
-            </label>
-          </div>
-        ) : (
-          review && <Review d={review} />
-        )}
-      </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="row">
-        {step ? (
-          <button type="button" onClick={() => go(step - 1)}>
-            <ArrowLeft />
-            Back
-          </button>
-        ) : inventory ? (
-          <Link className="btn" href="/workspace/user/inventory">
-            <ArrowLeft />
-            Inventory
-          </Link>
-        ) : (
-          <button type="button" onClick={close}>
-            <ArrowLeft />
-            Sales
-          </button>
-        )}
-        <div className="actions">
-          <button type="button" onClick={close}>
-            <X />
-            Cancel
-          </button>
-          <button className="primary" disabled={busy}>
-            <Check />
-            {["Add Product", "Review", saveLabel][step]}
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-}
 export type Action = Kind | "approve" | "bill" | "view";
 export function ActionForm({
   d,

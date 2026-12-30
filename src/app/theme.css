@@ -129,3 +129,11 @@
  --spacing-ledger-compact:clamp(44px,2.75vw,58px);
  --spacing-ledger-gap:clamp(8px,.84vw,18px);
 }
+@theme static {
+ --spacing-rail-inset:clamp(12px,1.04vw,22px);
+ --spacing-nav-row:clamp(44px,2.78vw,58px);
+ --spacing-metric:clamp(138px,10.4vw,214px);
+ --spacing-metric-icon:clamp(42px,3.34vw,70px);
+ --spacing-frame:clamp(16px,1.12vw,24px);
+ --spacing-subnav-row:clamp(40px,2.36vw,49px);
+}

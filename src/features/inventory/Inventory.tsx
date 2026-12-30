@@ -131,7 +131,7 @@ export default function Inventory({ user }: { user: IMSUser }) {
               All Listed Items
             </h1>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex h-control w-full min-w-0 items-center gap-3 rounded-control border border-stroke px-4 text-secondary focus-within:ring-2 focus-within:ring-primary/30 sm:max-w-[24vw]">
+              <label className="flex h-control w-full min-w-0 items-center gap-3 rounded-control border border-stroke px-4 text-secondary focus-within:ring-2 focus-within:ring-primary/30 sm:max-w-[min(48%,490px)]">
                 <Search />
                 <input
                   type="search"
@@ -207,28 +207,25 @@ export default function Inventory({ user }: { user: IMSUser }) {
                 >
                   Clear filters
                 </button>
-                {data && (
-                  <dl className="col-span-full flex flex-wrap gap-5">
-                    {Object.entries(data.summary).map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="capitalize text-secondary">
-                          {k.replaceAll("_", " ")}
-                        </dt>
-                        <dd>
-                          {v == null
-                            ? "N/A"
-                            : (k === "total_stock_value" ? "₹" : "") +
-                              v.toLocaleString("en-IN")}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
               </div>
             )}
-            <h2 className="text-[clamp(17px,1.11vw,24px)] font-medium">
-              All Listed Items
-            </h2>
+            {data && Object.keys(data.summary).length > 0 && (
+              <dl className="ims-inventory-summary">
+                {Object.entries(data.summary).map(([k, v]) => (
+                  <div key={k} className="ims-metric border border-stroke">
+                    <dt className="capitalize text-secondary">
+                      {k.replaceAll("_", " ")}
+                    </dt>
+                    <dd>
+                      {v == null
+                        ? "N/A"
+                        : (k === "total_stock_value" ? "₹" : "") +
+                          v.toLocaleString("en-IN")}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <div className="min-w-0 overflow-x-auto rounded-panel border border-stroke">
               <table
                 aria-label="Inventory"

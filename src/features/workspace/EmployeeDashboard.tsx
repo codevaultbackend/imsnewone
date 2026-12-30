@@ -22,7 +22,7 @@ const money = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 0,
 });
 const card =
-  "flex min-w-0 flex-col justify-between gap-5 rounded-[14px] border border-stroke bg-white p-4 hover:border-primary/50 xl:min-h-[163px] xl:p-4";
+  "ims-metric flex min-w-0 flex-col justify-between gap-5 border border-stroke bg-white hover:border-primary/50";
 const number =
   "block font-medium tabular-nums text-[clamp(22px,1.7vw,35px)] leading-tight";
 function OrderCard({
@@ -125,11 +125,15 @@ export default function EmployeeDashboard({
           </section>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-medium! text-[28px]! leading-[36px]!">
+          <h1 className="font-medium! text-page! leading-tight!">
             {reports ? "Reports" : "Hi, " + user.name.trim().split(/\s+/)[0]}
           </h1>
         </div>
-        {!data ? (
+        {!total ? (
+          <p className="rounded-panel border border-stroke p-panel">
+            No modules assigned. Contact your administrator.
+          </p>
+        ) : !data ? (
           <div role="status">
             {result ? (
               <>
@@ -148,15 +152,11 @@ export default function EmployeeDashboard({
               "Loading dashboard…"
             )}
           </div>
-        ) : !total ? (
-          <p className="rounded-xl border border-stroke p-5">
-            No modules assigned. Contact your administrator.
-          </p>
         ) : (
           <>
             <div
               className={
-                "grid min-w-0 gap-4 xl:gap-[26px] " +
+                "grid min-w-0 gap-section " +
                 (total === 3
                   ? "sm:grid-cols-2 xl:grid-cols-[1fr_1.54fr_1.54fr] sm:max-xl:[&>a:first-child]:col-span-full"
                   : total === 2

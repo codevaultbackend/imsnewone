@@ -116,6 +116,7 @@ export const person = z.object({
   email: z.string(),
   address: z.string(),
   store: z.string(),
+  po: z.string().optional(),
 });
 export type Person = z.infer<typeof person>;
 export const blank: Person = {
@@ -123,7 +124,7 @@ export const blank: Person = {
   name: "",
   code: "",
   gst: "",
-  type: "To Branch",
+  type: "Customer",
   contact: "",
   phone: "",
   email: "",

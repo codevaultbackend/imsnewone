@@ -105,12 +105,13 @@ export default function Sidebar({
         </div>
       )}
       {company && !switchCompany && (
-        <div className="my-2 min-w-0 xl:mb-4 xl:mt-0">
+        <div className="ims-company">
           {!collapsed && (
             <p className="mb-2 font-medium text-ink">Your Company</p>
           )}
           <div
             title={company}
+            aria-label={company}
             className={
               "flex items-center gap-3 rounded-[14px] border border-stroke p-3 font-medium xl:text-lg 2xl:min-h-[78px] 2xl:text-[22px] [&_span]:truncate" +
               (collapsed ? " !p-1 justify-center" : "")
@@ -140,6 +141,11 @@ export default function Sidebar({
               <button
                 type="button"
                 {...props}
+                aria-current={
+                  !collapsed && subMenu.links.some((x) => x.active)
+                    ? undefined
+                    : props["aria-current"]
+                }
                 onClick={() => {
                   item.action();
                   close();

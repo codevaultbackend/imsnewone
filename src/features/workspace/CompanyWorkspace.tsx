@@ -5,6 +5,7 @@ import { adminHome, companyUrl, views } from "@/features/auth/routes";
 import { useState } from "react";
 import {
   LayoutDashboard,
+  PanelsTopLeft,
   ChartColumnIncreasing,
   Users,
   Mail,
@@ -82,12 +83,7 @@ function CompanyScreen({
     "Sales",
   ].map((label, i) => ({
     label,
-    icon: [
-      LayoutDashboard,
-      ChartColumnIncreasing,
-      Users,
-      ChartColumnIncreasing,
-    ][i],
+    icon: [LayoutDashboard, ChartColumnIncreasing, Users, PanelsTopLeft][i],
     active: i === view,
     href: current
       ? companyUrl(

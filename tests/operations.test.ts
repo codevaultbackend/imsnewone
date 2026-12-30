@@ -19,7 +19,7 @@ test("Quotation excludes SO-only fields and GST", () => {
     {
       client_id: 25,
       valid_till: "2027-02-01",
-      directly_convert_to_so: false,
+      create_quotation: true,
       products: [{ stock_id: 10, quantity: 3, unit_price: 100.5 }],
     },
   );
@@ -42,7 +42,7 @@ test("Direct SO omits validity and blank prices", () => {
       client_id: 25,
       billing_address: "A",
       shipping_address: "B",
-      directly_convert_to_so: true,
+      create_quotation: false,
       products: [{ stock_id: 10, quantity: 3 }],
     },
   );

@@ -79,10 +79,26 @@ export async function request(
           }
         : {},
     });
+    if (
+      response.data &&
+      typeof response.data === "object" &&
+      "success" in response.data &&
+      response.data.success === false
+    ) {
+      const failure = response.data as Record<string, unknown>;
+      const detail = failure.error || failure.message;
+      throw new ApiError(
+        typeof detail === "string" && detail.length <= 180
+          ? detail
+          : "Request was rejected.",
+        response.status,
+      );
+    }
     return response.status === 204 ? { success: true } : response.data;
   } catch (error) {
     // Never propagate the raw Axios error, which can contain passwords and headers.
     if (options.signal?.aborted) throw new ApiError("Request cancelled.");
+    if (error instanceof ApiError) throw error;
     if (!axios.isAxiosError(error)) throw new ApiError("Request failed.");
     const status = error.response?.status ?? 0;
     if ([400, 404, 409, 422, 503].includes(status)) {
@@ -106,7 +122,7 @@ export async function request(
     if (status === 429)
       throw new ApiError("Too many requests. Wait before retrying.", status);
     if (status === 403) {
-      const msg = error.response?.data?.message;
+      const msg = error.response?.data?.error || error.response?.data?.message;
       throw new ApiError(
         path.startsWith("sales/") &&
           typeof msg === "string" &&

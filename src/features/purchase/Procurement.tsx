@@ -32,6 +32,7 @@ import {
   canEdit,
   download,
 } from "./api";
+import { lifecycle, purchased, receiptsFor, norm } from "./lifecycle";
 import { Details, Grid, Invoice } from "./common";
 import Receive from "./Receive";
 import Actions from "./Actions";
@@ -53,9 +54,8 @@ const titles = {
 const cards = {
   rfq: [
     ["Total RFQs", "totalRFQs"],
-    ["Approved", "approvedRFQs"],
+    ["Converted", "convertedRFQs"],
     ["Pending Approvals", "pendingRFQs"],
-    ["Rejected", "rejectedRFQs"],
   ],
   grn: [
     ["Total GRNs", "totalGRNs"],
@@ -157,6 +157,21 @@ export default function Procurement({
             q,
             c.signal,
           );
+          if (view === "rfq") {
+            try {
+              result.rows = await receiptsFor(user, result.rows, c.signal);
+            } catch {
+              if (!c.signal.aborted) {
+                result.rows = result.rows.map((row) => ({
+                  ...row,
+                  linksUnavailable: true,
+                }));
+                fail(
+                  "GRN links could not be verified. Refresh before receiving or converting.",
+                );
+              }
+            }
+          }
           if (!c.signal.aborted) load(result);
         } catch (e) {
           if (!c.signal.aborted) fail(message(e));
@@ -188,6 +203,7 @@ export default function Procurement({
     update((x) => x + 1);
   }
   function find(q: string) {
+    say("");
     search(q);
     reset();
   }
@@ -231,7 +247,7 @@ export default function Procurement({
         const data = preview.parse(raw);
         if (
           data.rfqId !== id ||
-          rfq.approvalStatus !== "approved" ||
+          norm(rfq.approvalStatus) !== "approved" ||
           !data.items.some((x) => x.availableQuantity > 0)
         )
           throw Error("This RFQ is not available for receiving.");
@@ -248,6 +264,9 @@ export default function Procurement({
         if (
           type === "convert" &&
           (!canConvert(user, row) ||
+            norm(d.approvalStatus) !== "approved" ||
+            d.inventoryPosted !== true ||
+            d.purchaseStatus !== "not_converted" ||
             object(d.actions).canConvertToPurchase === false)
         )
           throw Error("Conversion unavailable.");
@@ -261,10 +280,7 @@ export default function Procurement({
     }
   }
   function eligible(v: Data) {
-    return (
-      v.approvalStatus === "approved" &&
-      (object(v.actions).canConvertToGRN ?? v.canConvertToGRN) === true
-    );
+    return lifecycle(v).fill && (canBuy || user.permissions.sales);
   }
   const rows = data?.rows ?? [],
     summary = data?.summary ?? {},
@@ -280,28 +296,76 @@ export default function Procurement({
   const action = (v: Data) => {
     const a = object(v.actions),
       id = text(v.id ?? v.grnId);
-    if (rfq)
+    if (rfq) {
+      if (v.linksUnavailable)
+        return (
+          <button className={button} onClick={() => reset(page)}>
+            Retry GRNs
+          </button>
+        );
+      const { receipts } = lifecycle(v);
       return (
         <div className={s.group}>
-          {eligible(v) ? (
+          {eligible(v) && (
             <button className={button} onClick={() => open("receive", v)}>
               Fill GRN Details
             </button>
-          ) : a.canOpen !== false ? (
+          )}
+          {(canBuy || user.permissions.inventory) &&
+            receipts.map((g) => {
+              const flags = object(g.actions),
+                gid = text(g.id ?? g.grnId);
+              const view = flags.canViewInvoice === true,
+                save = flags.canDownload === true;
+              return (
+                <div className={s.group} key={gid}>
+                  {receipts.length > 1 && (
+                    <small>{text(g.grnNumber, gid)}</small>
+                  )}
+                  {(view || save) && (
+                    <Invoice id={gid} view={view} save={save} />
+                  )}
+                  {canConvert(user, g) && (
+                    <button
+                      className={button}
+                      onClick={() => open("convert", g)}
+                    >
+                      Convert Purchase
+                    </button>
+                  )}
+                  {flags.canViewPurchase === true && (
+                    <button
+                      className={button}
+                      onClick={() => open("purchase", g)}
+                    >
+                      View Purchase
+                    </button>
+                  )}
+                  {flags.canView !== false &&
+                    !view &&
+                    !save &&
+                    !purchased(g) && (
+                      <button className={button} onClick={() => open("grn", g)}>
+                        View GRN
+                      </button>
+                    )}
+                </div>
+              );
+            })}
+          {!eligible(v) && !receipts.length && a.canOpen !== false && (
             <button className={button} onClick={() => open("rfq", v)}>
               View RFQ
             </button>
-          ) : (
-            "—"
           )}
         </div>
       );
+    }
     return (
       <div className={s.group}>
-        {v.approvalStatus === "pending" && (
+        {norm(v.approvalStatus) === "pending" && (
           <span className={s.badge}>Pending Approval</span>
         )}
-        {v.approvalStatus === "rejected" && (
+        {norm(v.approvalStatus) === "rejected" && (
           <span className="text-danger">Rejected</span>
         )}
         {(a.canViewInvoice === true || a.canDownload === true) && (
@@ -363,15 +427,6 @@ export default function Procurement({
             back={() => back()}
             done={() => {
               back("GRN submitted for approval.");
-              if (user.permissions.purchase || user.permissions.inventory)
-                void listing(
-                  user,
-                  "grns",
-                  new URLSearchParams({ page: "1", limit: "10" }),
-                  new AbortController().signal,
-                ).catch(() =>
-                  say("GRN submitted. Open GRN to refresh its status."),
-                );
             }}
           />
         ) : screen?.type === "rfq" ? (
@@ -458,6 +513,22 @@ export default function Procurement({
                 {cards[view].map(([label, key], i) => {
                   const val =
                     summary[key] ??
+                    (key === "convertedRFQs"
+                      ? (summary.converted ??
+                        summary.purchasedRFQs ??
+                        (Number(data?.pagination.total) === rows.length &&
+                        rows.length &&
+                        !query &&
+                        !status &&
+                        !receiving &&
+                        !from &&
+                        !to &&
+                        rows.every((v) => !v.linksUnavailable)
+                          ? rows.filter(
+                              (v) => lifecycle(v).label === "Purchased",
+                            ).length
+                          : undefined))
+                      : undefined) ??
                     summary[key.replace("GRNs", "Grns")] ??
                     (grn
                       ? summary[["total", "approved", "pending"][i]]
@@ -711,8 +782,18 @@ export default function Procurement({
                         text(v.supplierName),
                         ...(rfq
                           ? [
-                              <span key="status" className={s.badge}>
-                                {text(v.approvalStatus)}
+                              <span
+                                key="status"
+                                className={s.badge}
+                                data-state={
+                                  v.linksUnavailable
+                                    ? "Unverified"
+                                    : lifecycle(v).label
+                                }
+                              >
+                                {v.linksUnavailable
+                                  ? "Unverified"
+                                  : lifecycle(v).label}
                               </span>,
                             ]
                           : []),

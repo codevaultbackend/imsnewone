@@ -1,72 +1,80 @@
-> Previous build only. Read IMS-Audit.md for current results and changes.
+# IMS V3 frontend • RFQ and Sales verification
 
-# IMS workspace QA | 30 December 2026
+Source baseline is IMS-Sales-Updated.zip. This release is a full Next.js client for the existing external backend. No backend deployment or live database write was performed.
 
-The release passed npm run check on Linux with Node 24, including ESLint, TypeScript, 63 Node tests and a Next.js 16.5.3 production build. Chromium exercised that build with intercepted API calls and synthetic users. No production data was written. This is frontend verification. Live permissions, persistence and backend response compatibility require staging.
+## Windows and staging
 
-## Issues and disposition
-
-| Finding | Change or boundary |
-| --- | --- |
-| Sales had its own frame overrides. Navigating between modules changed rail spacing. | Shared workspace frame, sticky scrolling rail, top bar and theme variables. |
-| Collapsed labels and Sales children competed for limited space. | Icon-only rail with accessible labels and a Sales menu. Collapse preference is scoped to the user. |
-| The active parent and child could both appear selected. | Single current item. Sales keeps its group styling when a child is selected. |
-| Employee Management overflowed the admin rail at 1024 px. | Narrower link padding and natural long-label wrapping. Rechecked all four admin destinations. |
-| Some inventory-only shortcuts pointed to restricted workflows. | Limit shortcuts and creation controls by permission. Menu rules and direct URL policy have automated coverage. |
-| Dashboard users with no modules had no clear next step. | Explicit no-access state. No business modules exposed. |
-| Inventory counts were buried in filters and the heading repeated. | Separate responsive summary and a single page title. |
-| RFQ's fourth metric wrapped onto a row by itself. | Four cards on wide screens and two per row below 1180 px. GRN and Purchase use three columns on desktop. |
-| Card padding, radii, icon size and numeric alignment varied. | Shared theme variables and responsive metric styles. Dense data areas can scroll internally. |
-| Sales counts, pending actions and invoice navigation needed to reflect real data. | API totals, null returns shown as N/A, linked customer orders, visible invoice destination and state-based actions. |
-| Large customer lists loaded unnecessary pages. | Ordinary dashboard uses server search and five-row paging. Aggregated views can still require multiple 100-row requests. |
-| Company and branch scope could be confused. | Employee requests omit both IDs. Admin requests send only the selected ID. Validate response scope. |
-| Customer and quotation forms previously used drafts. | Connected client creation and quotation or direct order submission. Validate stock IDs, duplicate lines, quantities and mode-specific fields. |
-| Old build logs showed unresolved jsPDF and Excel imports and a stale RFQ list component. | Dependencies included in package and lockfile. The current procurement screen replaces obsolete RFQ.tsx. Extract separately to avoid retaining that file. |
-
-## Permission checks
-
-Each profile sees Dashboard. Profiles with at least one permission also see Reports. Settings and logout are separate controls. The table lists the other parent destinations tested. A visible entry does not grant write access.
-
-| Employee permissions | Other destinations |
-| --- | --- |
-| None | None |
-| Sales | RFQ, Sales |
-| Purchase | RFQ, GRN, Purchase |
-| Inventory | Inventory, GRN, Purchase |
-| Sales + Purchase | RFQ, GRN, Purchase, Sales |
-| Sales + Inventory | Inventory, RFQ, GRN, Purchase, Sales |
-| Purchase + Inventory | Inventory, RFQ, GRN, Purchase |
-| All three | Inventory, RFQ, GRN, Purchase, Sales |
-
-Sales-only staff can access eligible receipt actions through RFQ. Purchase enables RFQ creation. Inventory-only access to GRN and Purchase is for reading. The backend remains responsible for authorization. Super Admin was checked on Dashboard, Store Overview, Employee Management and Sales, including company and store scope changes. Admin Sales is read-only.
-
-## Browser coverage
-
-- Checked visible links, active destination, compact rail, drawer and document overflow across the eight employee profiles at 1440 and 360 px. All-permissions employee routes also ran at 2048, 1280, 1024, 768 and 390 px. The four admin destinations ran at 1440, 1024, 768 and 360 px. These checks cover parent routes. Every nested form was not tested at every size.
-- Tested pagination, search, simulated 403 and recovery, invalid date range, status filtering, theme change, mobile orders and intake, customer drill-down and browser Back.
-- Submitted synthetic customer, direct order and quotation requests. Checked duplicate stock rejection, total with GST and returned identifiers. Exercised local packing, approval draft, DC, invoice, E-way entry and return. Checked the downloaded PDF signature.
-- At 2048 px the Sales dashboard started at x=416 against x=415 in the screenshot. Metric cards, toolbar and table started at y=407, 756 and 847 against 407, 757 and 848. These are selected anchors, not a full image comparison. Initials, data, role-specific links and icons intentionally vary from placeholder artwork.
-
-## Outstanding before live rollout
-
-1. Confirm POST for clients-create, CORS, actual response fields, store membership and role middleware on staging. Verify a customer, quotation and direct order after signing back in. Canceling an order does not undo a customer already created.
-2. Verify inventory IDs match qt-gen stock IDs. Without Inventory permission the user enters stock IDs manually. A dedicated sales stock search, historical quotation list and existing-quotation conversion API are still needed.
-3. Packing, DC, invoice, E-way and return changes are session drafts. They do not post stock, issue official PDFs or generate government numbers. Backend contracts are still needed. Dashboard return counts remain server-owned.
-4. Test Windows native SWC installation, real devices, Safari and Firefox separately. The production build ran on Linux. This archive is based on the saved IMS workspace and cannot include unshared local edits.
-
-## Repeat locally
-
-Use a fresh folder and Node 24. Copy .env.ims.example to .env.local before building. The example points to production. Use a staging origin for manual writes. Run npm ci, then npm run check. For the intercepted tests start the local production server and run the browser commands in a second terminal from the project root.
+Use a clean directory with Node 24 x64. Keep local changes and private environment settings separate. The example URL points to the existing Render backend. Choose a staging origin before write tests. Never put passwords or tokens in public variables.
 
 ```powershell
-npm start -- --hostname 127.0.0.1 -p 3101
+if (!(Test-Path .env.local)) { Copy-Item .env.ims.example .env.local }
+npm.cmd ci --include=optional
+npm.cmd run dev
 ```
 
+Set NEXT_PUBLIC_IMS_API_URL in .env.local before starting. Restart dev or rebuild after changes. The shared authenticated client adds /sql/v3 once and resolves /api requests on the same origin. All business records come from API responses or the user's own entries. The login illustration no longer contains sample business figures. Test data is confined to tests and QA scripts.
+
+## RFQ and receipt decisions
+
+| Server evidence | UI |
+| --- | --- |
+| Pending or rejected RFQ | View RFQ if allowed |
+| Approved and canConvertToGRN is true | Fill GRN Details after checking available quantities |
+| Partial receipt | Show remaining receipt action only when the backend permits it |
+| GRN awaiting approval | GRN pending, with invoice actions when allowed |
+| Approved, priced, posted GRN with conversion permission | Convert Purchase. Recheck details before submitting |
+| Conversion confirmed | Purchased, View Purchase and original invoice controls according to permissions |
+| Missing or failed GRN linkage | No invented invoice ID. A failed read offers Retry GRNs |
+
+The company inputs were removed from both RFQ steps. The request retains companyName from the authenticated employee or verified dashboard. The required delivery address and optional supplier remain editable. The sidebar constrains long names and exposes the full name on hover. The RFQ cards follow the supplied three-card design. Converted uses a backend count or a complete, unfiltered set of linked RFQs. A missing total displays a dash. A completed receipt by itself never proves purchase conversion.
+
+Store RFQs and GRNs are linked by RFQ ID or by store-scoped RFQ number when the identifier is absent. Multiple GRNs remain separate. The fallback may fetch multiple GRN pages. A joined server projection would reduce this cost for large stores. Invoice retrieval uses the GRN UUID, authenticated binary download and PDF/JPEG/PNG signature checks. See README.md for the 12 procurement routes.
+
+## Sales API map
+
+Paths below are relative to /sql/v3/sales. The latest create_quotation flag takes precedence over the older example in the attachment.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET clients, GET items | Customer search and branch product selection. Catalog pages load in batches. Product search and category filtering use the loaded products |
+| POST clients-create | New customer. This writes immediately |
+| POST qt-preview | Draft review with server GST, line amounts and totals. Checks customer, mode, stock IDs, quantities and any explicit rates |
+| POST qt-gen | One creation request per submit with an in-flight lock. Only create_quotation, client, relevant document fields and products are sent. No client GST |
+| PUT approve/{quotationId} | Approve an available existing quotation to create an SO |
+| GET sales-orders, GET sales-orders/{id}, GET sales-orders/{id}/pdf | Employee register, detail with summed ordered quantities and protected PDF |
+| PATCH sales-orders/{id}/actions/confirm | Confirm pending SO before packing |
+| GET sales-orders/{id}/packing-form | Read packing information for an eligible order |
+| GET packing-lists and packing-lists/pending | All and admin pending lists, with store filters. View PL from an SO uses sales_order_id on the all-list endpoint |
+| PATCH packing-lists/{id}/approve or /reject | Admin only with action flags. Approval sends an empty object. Rejection sends a trimmed 1–500 character reason. Reload list after a decision. DC is server-generated |
+| GET delivery-challans | Paged history by status and admin branch. Current data is requested on opening the list |
+| GET pl/{id} or dc/{id} with /json, /pdf or /html | Document endpoints use the PL identifier. DC links from approval and document links use validated API paths. HTML preview is sandboxed |
+| GET sales-orders/{id}/documents | Per-order PL, DC and invoice tabs with search, dates and status. Invoice details use the returned data envelope. Unavailable links are disabled |
+
+## Boundaries to verify before release
+
+- The PL creation path was supplied without its POST schema. Prepare draft stays local. There is no guessed server write. Invoice issuance, E-way entries, returns and manual workspace DC remain drafts unless an optional compatible ledger is configured. Server DC creation happens through approval. Issued invoices can be viewed and downloaded.
+- No full quotation-history GET contract was supplied. The quotation working list uses submitted records in this tab or a configured ledger. Sign-out clears local working copies. Admin SO uses the original company-scoped dashboard. For a cross-company response select a store. The client rejects mismatched scope.
+- Product write paths, aggregate analytics, password recovery and optional ledger adapters require confirmed endpoints. Missing configuration is not substituted with sample records.
+- A client-side submit lock cannot guarantee backend idempotency after a network timeout. Check the server listing before resubmitting an uncertain write. Review actual staging permissions, CORS, response fields, pricing, file contents and persistence after login.
+- The original design assets for a company logo and profile picture were unavailable. Initials are computed from account data. The reference was used for positioning and typography.
+
+## QA evidence
+
+ESLint, TypeScript, 77 Node tests and the Next.js 16.5.3 production build passed on Linux Node 24. Browser tests used Chromium with intercepted responses. The example payloads parsed for two orders, two packing lists, one pending PL, two delivery challans and six related documents. The test server used a temporary environment-only OS interface shim. Windows and the live deployment remain unverified.
+
+- RFQ browser checks covered a long company name, 360 to 2048 CSS pixels, removal of buyer input, create request and receipt preview. Over-receipt was rejected. Multipart GRN submission, conversion request, and invoice download signature were checked.
+- Sales browser checks covered login, customer selection and creation, stock selection, duplicate validation, preview and creation for both modes, quotation approval, SO details and confirmation, document navigation, invoice details, packing form, PL download, DC detail, admin approval and rejection, filters, error recovery, pagination and theme.
+- Navigation checks covered eight employee permission combinations and four super-admin views. Mocked tests are not evidence of live writes, PDF rendering or every server response.
+
+## Repeat on your machine
+
+Run npm.cmd run check to repeat lint, types, unit tests and build. The Windows monitor needs no Python. From another terminal while dev runs on port 3000, use the following commands.
+
 ```powershell
-python -m pip install playwright
-python -m playwright install chromium
-python qa/sales.py
-$env:MATRIX = "1"
-python qa/sales.py
-Remove-Item Env:MATRIX
+npm.cmd install --prefix .ims-tools playwright
+node ims-watch.cjs
 ```
+
+The monitor opens Edge or Chrome. If unavailable, install Chromium using the command it prints. Submissions are real. Use the test value in a searchable text field on staging. PREVIEW is a calculation. WRITE ACK only confirms the HTTP response. Type fresh to open a new session, sign in again and find the record. Verify its ID, changed fields, status and uploaded invoice. Use next for a different marker and quit to exit. A marker match alone cannot prove every field was persisted.
+
+Optional developer regression scripts under qa require Python Playwright and Chromium. Start the built app on port 3101, run python qa/sales.py and repeat with RFQ=1 or MATRIX=1 in the environment. They intercept API calls. They do not test production persistence.

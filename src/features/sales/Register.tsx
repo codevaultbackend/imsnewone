@@ -5,11 +5,13 @@ import Dialog from "@/components/workspace/Dialog";
 import { money, dateLabel, type Scope } from "./model";
 import { parseRegister, statuses, packable, type Entry } from "./registerModel";
 import "./sales.css";
+import { detailSO, pdfFile, documentPath } from "./documents";
+import { z } from "zod";
 const label = (v: string) =>
   v === "pending"
     ? "Pending Action"
     : v.replaceAll("_", " ").replace(/\b\w/g, (x) => x.toUpperCase());
-function Fields({ data }: { data: unknown }) {
+export function Fields({ data }: { data: unknown }) {
   if (Array.isArray(data))
     return (
       <>
@@ -42,6 +44,7 @@ export default function Register({
   search,
   orderId,
   viewLists,
+  visit,
   draft,
 }: {
   scope: Scope;
@@ -49,9 +52,16 @@ export default function Register({
   query: string;
   search: (v: string) => void;
   orderId?: string;
+  visit?: (id: string) => void;
   viewLists?: (id: string) => void;
   draft?: (r: Entry) => void;
 }) {
+  const [notice, notify] = useState(""),
+    [issued, issue] = useState<{ id: number; url?: string; html?: string }>(),
+    [preview, display] = useState("");
+  const [reason, explain] = useState(""),
+    [reject, ask] = useState<Entry>();
+  const [queue, toggle] = useState(false);
   const pl = kind === "PL";
   const [filters, set] = useState({
       status: "",
@@ -86,7 +96,19 @@ export default function Register({
     q.set("branch_id", String(scope.branch));
   if (pl && orderId) q.set("sales_order_id", orderId);
   for (const [k, v] of Object.entries(filters)) if (v) q.set(k, v);
-  const path = "sales/" + (pl ? "packing-lists" : "sales-orders") + "?" + q;
+  const pending =
+    pl &&
+    scope.admin &&
+    queue &&
+    !query &&
+    !filters.status &&
+    !filters.client_id &&
+    !filters.from_date &&
+    !filters.to_date &&
+    !orderId;
+  const path = pending
+    ? "sales/packing-lists/pending?" + q
+    : "sales/" + (pl ? "packing-lists" : "sales-orders") + "?" + q;
   const { admin, branch, company } = scope;
   const key = JSON.stringify([path, version, admin, branch, company]);
   const invalid =
@@ -107,11 +129,14 @@ export default function Register({
           .then((data) => {
             if (!c.signal.aborted) receive({ key, data });
           })
-          .catch(() => {
+          .catch((e) => {
             if (!c.signal.aborted)
               receive({
                 key,
-                error: "Unable to verify this page. Check access or retry.",
+                error:
+                  e instanceof z.ZodError
+                    ? "Unexpected response format. Refresh or check the endpoint."
+                    : e.message,
               });
           }),
       query ? 300 : 0,
@@ -125,29 +150,79 @@ export default function Register({
   const problem = invalid || (result?.key === key && result.error);
   async function action(
     r: Entry,
-    op: "view" | "pdf" | "approve" | "reject" | "pack",
+    op:
+      | "details"
+      | "confirm"
+      | "html"
+      | "dc"
+      | "dcPdf"
+      | "view"
+      | "pdf"
+      | "approve"
+      | "reject"
+      | "pack",
   ) {
     if (controller.current) return;
     if (
-      (op === "approve" || op === "reject") &&
-      !window.confirm(label(op) + " this packing list?")
+      op === "approve" &&
+      !window.confirm(
+        "Approve this packing list and generate the delivery challan?",
+      )
     )
       return;
+    if (
+      op === "confirm" &&
+      !window.confirm("Confirm this sales order for packing?")
+    )
+      return;
+    if (op === "reject" && (!reason.trim() || reason.trim().length > 500))
+      return;
+    notify("");
+    issue(undefined);
     const c = new AbortController();
     controller.current = c;
     lock(true);
     fail("");
     try {
       const id = r.id;
+      if (op === "details") {
+        const data = await detailSO(String(id), scope);
+        if (!c.signal.aborted) open({ title: r.so_number, data });
+        return;
+      }
+      if (op === "confirm") {
+        await protectedRequest(
+          "sales/sales-orders/" + id + "/actions/confirm",
+          { method: "PATCH", data: {}, signal: c.signal },
+        );
+        notify("Confirmation accepted. Refreshing orders.");
+        refresh((n) => n + 1);
+        return;
+      }
+      if (op === "dcPdf") {
+        await pdfFile("sales/dc/" + id + "/pdf", "DC-PL-" + id);
+        return;
+      }
+      if (op === "html") {
+        await html("sales/pl/" + id + "/html");
+        return;
+      }
       const decision = op === "approve" || op === "reject";
       const url = decision
         ? "sales/packing-lists/" + id + "/" + op
         : op === "pack"
           ? "sales/sales-orders/" + id + "/packing-form"
-          : "sales/pl/" + id + "/" + (op === "pdf" ? "pdf" : "json");
+          : op === "dc"
+            ? "sales/dc/" + id + "/json"
+            : "sales/pl/" + id + "/" + (op === "pdf" ? "pdf" : "json");
       const raw = await protectedRequest(url, {
         signal: c.signal,
         method: decision ? "PATCH" : "GET",
+        data: decision
+          ? op === "reject"
+            ? { reason: reason.trim() }
+            : {}
+          : undefined,
         responseType: op === "pdf" ? "blob" : undefined,
       });
       if (c.signal.aborted) return;
@@ -159,6 +234,39 @@ export default function Register({
       )
         throw Error();
       if (decision) {
+        const out = z
+          .object({
+            success: z.literal(true),
+            message: z.string().optional(),
+            delivery_challan: z
+              .object({
+                packing_list_id: z.number(),
+                challan_number: z.string(),
+              })
+              .nullish(),
+            pdf_url: z.string().nullish(),
+            preview_url: z.string().nullish(),
+          })
+          .parse(raw);
+        if (out.delivery_challan && out.delivery_challan.packing_list_id !== id)
+          throw Error("Delivery challan mismatch. Refresh before retrying.");
+        if (out.delivery_challan)
+          issue({
+            id,
+            url: out.pdf_url || undefined,
+            html: out.preview_url || undefined,
+          });
+        notify(
+          [
+            out.message || "Decision accepted",
+            out.delivery_challan?.challan_number,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        ask(undefined);
+        explain("");
+
         refresh((n) => n + 1);
         return;
       }
@@ -176,71 +284,172 @@ export default function Register({
       } else
         open({
           title:
-            op === "pack" ? "Packing form · " + r.so_number : "Packing list",
+            op === "pack"
+              ? "Packing form · " + r.so_number
+              : op === "dc"
+                ? "Delivery challan"
+                : "Packing list",
           data: raw,
           row: op === "pack" ? r : undefined,
         });
-    } catch {
+    } catch (e) {
       if (!c.signal.aborted)
-        fail("Request failed. Check the document and your permissions.");
+        fail(
+          e instanceof Error && !(e instanceof z.ZodError) && e.message
+            ? e.message
+            : "Request failed. Check the record before retrying.",
+        );
     } finally {
       controller.current = null;
       lock(false);
     }
   }
+  async function html(url: string) {
+    try {
+      const path = documentPath(url);
+      if (!path.endsWith("/html")) throw Error();
+      const value = await protectedRequest(path);
+      if (typeof value !== "string") throw Error();
+      display(value);
+    } catch {
+      fail("HTML preview unavailable. Try the PDF.");
+    }
+  }
   return (
     <div className="sales stack">
-      <div className="actions register-filters">
-        <input
-          type="search"
-          maxLength={150}
-          aria-label="Search records"
-          placeholder={
-            pl ? "Search packing lists" : "Search orders or customers"
-          }
-          value={query}
-          onChange={(e) => {
-            search(e.target.value);
+      {pl && admin && !orderId && (
+        <button
+          className="self-start"
+          onClick={() => {
+            toggle(!queue);
+            set({ status: "", client_id: "", from_date: "", to_date: "" });
+            search("");
             go(1);
-          }}
-        />
-        <select
-          aria-label="Record status"
-          value={filters.status}
-          onChange={(e) => {
-            set({ ...filters, status: e.target.value });
-            go(1);
+            fail("");
           }}
         >
-          <option value="">All statuses</option>
-          {statuses[kind].map((s) => (
-            <option key={s} value={s}>
-              {label(s)}
-            </option>
-          ))}
-        </select>
-        {pl && (
-          <>
-            {(["from_date", "to_date", "client_id"] as const).map((k) => (
-              <label key={k}>
-                {label(k)}{" "}
-                <input
-                  type={k === "client_id" ? "number" : "date"}
-                  min={k === "client_id" ? 1 : undefined}
-                  value={filters[k]}
-                  onChange={(e) => {
-                    set({ ...filters, [k]: e.target.value });
-                    go(1);
-                  }}
-                />
-              </label>
-            ))}
-            {orderId && (
-              <button onClick={() => viewLists?.("")}>All packing lists</button>
+          {queue ? "All packing lists" : "Pending approvals"}
+        </button>
+      )}
+      {notice && (
+        <div role="status" className="actions">
+          {notice}
+          {issued?.url && (
+            <button
+              onClick={() =>
+                pdfFile(issued.url!, "DC-" + issued.id).catch((e) =>
+                  fail(e.message),
+                )
+              }
+            >
+              DC PDF
+            </button>
+          )}
+          {issued?.html && (
+            <button onClick={() => html(issued.html!)}>Preview DC</button>
+          )}
+        </div>
+      )}
+      {preview && (
+        <Dialog title="Document preview" close={() => display("")}>
+          <iframe
+            sandbox=""
+            className="w-full h-[60vh]"
+            title="Preview"
+            srcDoc={
+              '<meta http-equiv="Content-Security-Policy" content="default-src data: blob:; style-src &apos;unsafe-inline&apos;">' +
+              preview
+            }
+          />
+        </Dialog>
+      )}
+      {reject && (
+        <Dialog
+          title="Reject packing list"
+          close={() => {
+            ask(undefined);
+            explain("");
+            fail("");
+          }}
+        >
+          <div className="sales stack">
+            <label>
+              Reason
+              <textarea
+                className="block border w-full p-3"
+                required
+                maxLength={500}
+                value={reason}
+                onChange={(e) => explain(e.target.value)}
+              />
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <button
+              disabled={busy || !reason.trim()}
+              onClick={() => action(reject, "reject")}
+            >
+              Submit rejection
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {!pending && (
+        <>
+          <div className="actions register-filters">
+            <input
+              type="search"
+              maxLength={150}
+              aria-label="Search records"
+              placeholder={
+                pl ? "Search packing lists" : "Search orders or customers"
+              }
+              value={query}
+              onChange={(e) => {
+                search(e.target.value);
+                go(1);
+              }}
+            />
+            <select
+              aria-label="Record status"
+              value={filters.status}
+              onChange={(e) => {
+                set({ ...filters, status: e.target.value });
+                go(1);
+              }}
+            >
+              <option value="">All statuses</option>
+              {statuses[kind].map((s) => (
+                <option key={s} value={s}>
+                  {label(s)}
+                </option>
+              ))}
+            </select>
+            {pl && (
+              <>
+                {(["from_date", "to_date", "client_id"] as const).map((k) => (
+                  <label key={k}>
+                    {label(k)}{" "}
+                    <input
+                      type={k === "client_id" ? "number" : "date"}
+                      min={k === "client_id" ? 1 : undefined}
+                      value={filters[k]}
+                      onChange={(e) => {
+                        set({ ...filters, [k]: e.target.value });
+                        go(1);
+                      }}
+                    />
+                  </label>
+                ))}
+                {orderId && (
+                  <button onClick={() => viewLists?.("")}>
+                    All packing lists
+                  </button>
+                )}
+              </>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       {problem ? (
         <div role="alert">
@@ -291,13 +500,22 @@ export default function Register({
                       </td>
                       <td data-title="Products">{r.total_products}</td>
                       <td data-title="Status">
-                        {list ? r.status_label : label(r.status)}
+                        {list
+                          ? r.status_label ||
+                            label(r.approval_state || r.status)
+                          : label(r.status)}
+                        {list && (r.decision_reason || r.rejection_reason) && (
+                          <small>
+                            {r.decision_reason || r.rejection_reason}
+                          </small>
+                        )}
                       </td>
                       <td>
                         <div className="actions">
                           {list ? (
                             <>
-                              {r.can_view_pl && (
+                              {(r.can_view_pl === true ||
+                                (pending && r.can_view_pl !== false)) && (
                                 <button
                                   disabled={busy}
                                   onClick={() => action(r, "view")}
@@ -305,7 +523,8 @@ export default function Register({
                                   View PL
                                 </button>
                               )}
-                              {r.can_download_pl && (
+                              {(r.can_download_pl === true ||
+                                (pending && r.can_download_pl !== false)) && (
                                 <button
                                   disabled={busy}
                                   onClick={() => action(r, "pdf")}
@@ -313,32 +532,97 @@ export default function Register({
                                   PDF
                                 </button>
                               )}
-                              {admin && r.can_approve && (
+                              {(r.can_view_pl || pending) && (
                                 <button
                                   disabled={busy}
-                                  onClick={() => action(r, "approve")}
+                                  onClick={() => action(r, "html")}
                                 >
-                                  Approve
+                                  Preview
                                 </button>
                               )}
-                              {admin && r.can_reject && (
+                              {r.approval_state === "approved" &&
+                                r.delivery_challan_id && (
+                                  <>
+                                    <button
+                                      disabled={busy}
+                                      onClick={() => action(r, "dc")}
+                                    >
+                                      View DC
+                                    </button>
+                                    <button
+                                      disabled={busy}
+                                      onClick={() => action(r, "dcPdf")}
+                                    >
+                                      DC PDF
+                                    </button>
+                                  </>
+                                )}
+                              {visit && (
                                 <button
-                                  disabled={busy}
-                                  onClick={() => action(r, "reject")}
+                                  onClick={() =>
+                                    visit(String(r.sales_order_id))
+                                  }
                                 >
-                                  Reject
+                                  Documents
                                 </button>
                               )}
+                              {admin &&
+                                (!r.approval_state ||
+                                  r.approval_state === "pending_approval") &&
+                                r.can_approve && (
+                                  <button
+                                    disabled={busy}
+                                    onClick={() => action(r, "approve")}
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                              {admin &&
+                                (!r.approval_state ||
+                                  r.approval_state === "pending_approval") &&
+                                r.can_reject && (
+                                  <button
+                                    disabled={busy}
+                                    onClick={() => {
+                                      fail("");
+                                      ask(r);
+                                    }}
+                                  >
+                                    Reject
+                                  </button>
+                                )}
                             </>
                           ) : (
                             <>
                               <button
-                                onClick={() =>
-                                  open({ title: r.so_number, data: r })
-                                }
+                                disabled={busy}
+                                onClick={() => action(r, "details")}
                               >
                                 View Details
                               </button>
+                              <button
+                                onClick={() =>
+                                  pdfFile(
+                                    "sales/sales-orders/" + r.id + "/pdf",
+                                    r.so_number,
+                                  ).catch((e) => fail(e.message))
+                                }
+                              >
+                                PDF
+                              </button>
+                              {visit && (
+                                <button onClick={() => visit(String(r.id))}>
+                                  Documents
+                                </button>
+                              )}
+                              {!admin && r.status === "pending" && (
+                                <button
+                                  disabled={busy}
+                                  onClick={() => action(r, "confirm")}
+                                >
+                                  Confirm SO
+                                </button>
+                              )}
                               {!admin && packable(r) && (
                                 <button
                                   disabled={busy}

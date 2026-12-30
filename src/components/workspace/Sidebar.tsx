@@ -82,11 +82,12 @@ export default function Sidebar({
         </div>
       )}
       {company && switchCompany && (
-        <div className={s.company+" ims-switcher"}>
+        <div className={s.company + " ims-switcher"}>
           {!collapsed && <div>Your Company</div>}
           <button
             type="button"
             {...label("Switch company: " + company)}
+            title={company}
             onClick={() => {
               switchCompany();
               close();

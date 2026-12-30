@@ -357,3 +357,34 @@
     padding-inline: 0.6em;
   }
 }
+.badge[data-state="Approved"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border-color: transparent;
+}
+.badge[data-state="Purchased"] {
+  background: #fbf3fc;
+  color: #972695;
+  border-color: transparent;
+}
+.badge[data-state="Rejected"] {
+  color: var(--color-danger);
+}
+.badge[data-state^="GRN"] {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.grid[data-layout="rfq"] .group {
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.grid[data-layout="rfq"] .group button {
+  max-width: 100%;
+  white-space: normal;
+}
+@media (min-width: 1180px) {
+  .grid[data-layout="rfq"] {
+    --cols: 5.8% 14% 13% 10.5% 12.7% 15% 13.6% 15.4%;
+  }
+}

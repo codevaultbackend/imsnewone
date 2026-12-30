@@ -52,7 +52,7 @@ function optionalNumber(v: string) {
   return v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined;
 }
 export function stock(row: Item): Stock | undefined {
-  const id = Number(value(row, "stock_id") || value(row, "id"));
+  const id = Number(value(row, "stock_id"));
   if (!Number.isSafeInteger(id) || id < 1) return;
   return {
     id,
@@ -145,8 +145,12 @@ export function payload(
       throw Error("Insufficient stock for " + product.name + ".");
     if (!item.price.trim()) return { stock_id, quantity };
     const unit_price = Number(item.price);
-    if (!Number.isFinite(unit_price) || unit_price < 0)
-      throw Error("Enter a valid unit price.");
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(item.price.trim()) ||
+      !Number.isFinite(unit_price) ||
+      unit_price < 0
+    )
+      throw Error("Enter a valid unit price with at most two decimals.");
     return { stock_id, quantity, unit_price };
   });
   const details: Extra = {};
@@ -164,7 +168,7 @@ export function payload(
   }
   return {
     client_id: Number(client.id),
-    directly_convert_to_so: direct,
+    create_quotation: !direct,
     ...details,
     products,
   };
@@ -258,7 +262,7 @@ export async function createDocument(
   body: Request,
 ): Promise<Doc> {
   const branch = employee(user);
-  const direct = body.directly_convert_to_so;
+  const direct = !body.create_quotation;
   if (
     customer.type.toUpperCase() !== "CUSTOMER" ||
     Number(customer.id) !== body.client_id
@@ -323,4 +327,106 @@ export async function createDocument(
     packable: false,
     draft: false,
   };
+}
+
+export async function customerList(
+  user: IMSUser,
+  search: string,
+  signal: AbortSignal,
+): Promise<Person[]> {
+  const branch = employee(user);
+  const data = await protectedRequest(
+    "sales/clients?" + new URLSearchParams({ search: search.trim() }),
+    { signal },
+  );
+  const response = z
+    .object({
+      success: z.literal(true).optional(),
+      clients: z.array(z.record(z.string(), z.unknown())),
+    })
+    .safeParse(data);
+  if (!response.success)
+    throw Error("Customer list unavailable. Retry search.");
+  return response.data.clients
+    .filter(
+      (v) => String(v.client_type ?? "customer").toLowerCase() === "customer",
+    )
+    .map((v) => {
+      const id = positive.safeParse(Number(v.id));
+      const name = String(
+        v.company_name || v.name || v.customer_name || "",
+      ).trim();
+      if (
+        !id.success ||
+        !name ||
+        (v.branch_id != null && Number(v.branch_id) !== branch) ||
+        (v.company_id != null && Number(v.company_id) !== user.company_id)
+      )
+        throw Error("Customer record or store mismatch.");
+      return {
+        id: String(id.data),
+        name,
+        code: String(v.client_code || ""),
+        gst: String(v.gst_number || ""),
+        type: "Customer",
+        contact: String(v.contact_person || ""),
+        phone: String(v.phone || ""),
+        email: String(v.email || ""),
+        address: String(v.address || v.billing_address || ""),
+        po: String(v.po_number || ""),
+        store: String(v.branch_name || ""),
+      };
+    });
+}
+const quotePreview = z.object({
+  success: z.literal(true),
+  preview: z.literal(true),
+  document_type: z.enum(["QUOTATION", "SALES_ORDER"]),
+  customer: z.object({ id: positive }),
+  items: z.array(
+    z.object({
+      stock_id: positive,
+      quantity: z.coerce.number().int().positive(),
+      unit_price: amount,
+      gst_amount: amount,
+      amount,
+    }),
+  ),
+  subtotal: amount,
+  gst_amount: amount,
+  total_amount: amount,
+});
+export function parsePreview(raw: unknown, body: Request) {
+  const r = quotePreview.safeParse(raw);
+  if (
+    !r.success ||
+    r.data.customer.id !== body.client_id ||
+    r.data.document_type !==
+      (body.create_quotation ? "QUOTATION" : "SALES_ORDER") ||
+    r.data.items.length !== body.products.length ||
+    body.products.some(
+      (p) =>
+        !r.data.items.some(
+          (v) =>
+            v.stock_id === p.stock_id &&
+            v.quantity === p.quantity &&
+            (p.unit_price === undefined || p.unit_price === v.unit_price),
+        ),
+    )
+  )
+    throw Error(
+      "Preview does not match this request. Check the products and review again.",
+    );
+  return r.data;
+}
+export async function review(body: Request, signal: AbortSignal) {
+  const { create_quotation, client_id, products } = body;
+  return parsePreview(
+    await protectedRequest("sales/qt-preview", {
+      method: "POST",
+      data: { create_quotation, client_id, products },
+      signal,
+    }),
+    body,
+  );
 }

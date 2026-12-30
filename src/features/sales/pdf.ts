@@ -1,7 +1,10 @@
+import { pdfFile } from "./documents";
 import { routes } from "./api";
 import { protectedRequest } from "../auth/session";
 import { type Doc, names, dateLabel, money, total, pretty } from "./model";
 export async function download(d: Doc) {
+  if (d.kind === "SO" && !d.draft)
+    return pdfFile("sales/sales-orders/" + d.id + "/pdf", d.number);
   const file = d.number.replace(/[^\w-]/g, "_") + ".pdf";
   if (!d.draft && routes.pdf) {
     const blob = await protectedRequest(

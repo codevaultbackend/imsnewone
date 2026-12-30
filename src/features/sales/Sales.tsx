@@ -51,6 +51,8 @@ import { createCustomer, createDocument, type Request } from "./operations";
 import { Customer, ActionForm, type Action } from "./Forms";
 import { download } from "./pdf";
 import "./sales.css";
+import { Documents } from "./Documents";
+import { protectedRequest } from "../auth/session";
 import Register from "./Register";
 import { blank } from "./model";
 
@@ -125,7 +127,8 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       : "home";
   const referenceId = params.get("ref") || "";
   const register =
-    (page === "PL" || (page === "SO" && !admin)) && referenceId !== "workflow";
+    (page === "DC" || page === "PL" || (page === "SO" && !admin)) &&
+    referenceId !== "workflow";
   const [ledger, setLedger] = useState<Ledger>(() =>
     routes.documents ? empty : readLocal(key),
   );
@@ -174,7 +177,8 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
     serverPage,
   ]);
   useEffect(() => {
-    if (register) return;
+    if (register || page === "order" || page === "quote" || page === "create")
+      return;
     const controller = new AbortController();
     const timer = setTimeout(
       () =>
@@ -197,7 +201,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, term, company, branch, isAdmin, serverPage, register]);
+  }, [request, term, company, branch, isAdmin, serverPage, register, page]);
   useEffect(() => {
     if (!routes.documents) return;
     const controller = new AbortController();
@@ -339,7 +343,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
         }
       }
       close();
-      if (d) go(d.kind, "workflow");
+      if (d) go(d.kind, d.kind === "SO" ? "" : "workflow");
       else if (wizard) choose(c);
       else reset();
       tell(
@@ -417,10 +421,9 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
     records.filter((v) => v.parent).map((v) => [v.parent + ":" + v.kind, v]),
   );
   const child = (d: Doc, k: Kind) => childrenById.get(d.id + ":" + k);
-  const pending = (d: Doc) =>
-    d.kind === "SO" ? d.pending && !child(d, "PL") : d.pending;
+  const pending = (d: Doc) => d.pending;
   const status = (d: Doc) =>
-    d.kind === "SO" && pending(d)
+    d.kind === "SO" && d.status === "pending"
       ? "Pending Action"
       : d.status === "E-way bill Pending"
         ? d.status
@@ -502,16 +505,55 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       </button>
     );
   }
+  async function approveQuote(d: Doc) {
+    if (
+      lock.current ||
+      admin ||
+      !/^\d+$/.test(d.id) ||
+      !window.confirm("Approve " + d.number + " and create its sales order?")
+    )
+      return;
+    lock.current = true;
+    wait(true);
+    try {
+      await protectedRequest("sales/approve/" + d.id, {
+        method: "PUT",
+        data: {},
+      });
+      const next = {
+        ...ledger,
+        records: ledger.records.filter((v) => v.kind !== "QT" || v.id !== d.id),
+      };
+      setLedger(next);
+      try {
+        sessionStorage.setItem(key, JSON.stringify(next));
+      } catch {}
+      go("SO");
+      tell("Approval accepted. Verify the generated sales order.");
+      retry((v) => v + 1);
+    } catch (e) {
+      tell(message(e));
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
   function mainAction(d: Doc) {
     const pl = child(d, "PL");
     if (admin) return <button onClick={() => show(d)}>View</button>;
+    if (d.kind === "QT" && d.pending && !d.draft)
+      return (
+        <button disabled={busy} onClick={() => approveQuote(d)}>
+          Approve quotation
+        </button>
+      );
     if (d.kind === "QT" && d.pending && d.draft)
       return <button onClick={() => show(d, "SO")}>Convert to SO</button>;
     if (d.kind === "SO" && pl)
       return <button onClick={() => go("order", d.id)}>View PL</button>;
     if (d.kind === "SO" && d.packable)
       return <button onClick={() => show(d, "PL")}>Create PL</button>;
-    if (d.kind === "PL" && d.status === "pending_approval")
+    if (d.kind === "PL" && d.draft && d.status === "pending_approval")
       return <button onClick={() => show(d, "approve")}>Review</button>;
     if (d.kind === "PL" && d.status === "approved" && !child(d, "DC"))
       return <button onClick={() => show(d)}>View</button>;
@@ -891,7 +933,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
       items={items}
       subMenu={{ parent: "Sales", links }}
       search={
-        wizard
+        wizard || (page === "DC" && register)
           ? undefined
           : {
               query,
@@ -918,7 +960,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
             error={popup ? "" : error}
             close={() => go("home")}
             user={user}
-            clients={clients}
+            clearError={() => fail("")}
             selected={selected}
             set={choose}
             create={() => open("customer")}
@@ -926,6 +968,14 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
         ) : (
           <>
             {titleBar}
+            {referenceId === "workflow" &&
+              ["PL", "DC", "INV", "RT"].includes(page) &&
+              !routes.save && (
+                <p role="note">
+                  Draft workspace only. Changes here do not update server
+                  approvals, inventory or dispatch.
+                </p>
+              )}
             {home && (
               <>
                 <div className="switch">
@@ -979,7 +1029,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 ))}
               </div>
             )}
-            {(page === "PL" || (page === "SO" && !admin)) && (
+            {(page === "DC" || page === "PL" || (page === "SO" && !admin)) && (
               <div className="actions">
                 <button
                   aria-pressed={register}
@@ -997,7 +1047,41 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 </button>
               </div>
             )}
-            {register && (page === "PL" || page === "SO") ? (
+            {page === "INV" && (
+              <div className="actions">
+                <label>
+                  Issued invoices by sales order{" "}
+                  <select
+                    aria-label="Choose invoice order"
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) go("order", e.target.value, 2);
+                    }}
+                  >
+                    <option value="">Select order</option>
+                    {records
+                      .filter((d) => d.kind === "SO" && !d.draft)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.number} · {d.customer.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <small>Workspace drafts appear below.</small>
+              </div>
+            )}
+            {page === "order" || (register && page === "DC") ? (
+              <Documents
+                key={kind + referenceId}
+                kind={kind as "PL" | "DC" | "INV"}
+                so={page === "order" ? referenceId : undefined}
+                scope={scope}
+                query={query}
+                search={find}
+                visit={(id) => go("order", id, page === "DC" ? 1 : tab)}
+              />
+            ) : register && (page === "PL" || page === "SO") ? (
               <Register
                 key={page + referenceId}
                 kind={page}
@@ -1005,6 +1089,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
                 query={query}
                 search={find}
                 orderId={/^\d+$/.test(referenceId) ? referenceId : undefined}
+                visit={(id) => go("order", id)}
                 viewLists={(id) => go("PL", id)}
                 draft={(r) => {
                   if (!("total_amount" in r)) return;
@@ -1040,22 +1125,6 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
             ) : (
               <>
                 {toolbar}
-                {page === "order" && order && (
-                  <div className="row">
-                    <button onClick={() => show(order)}>View Details</button>
-                    {!admin &&
-                      kind === "PL" &&
-                      order.packable &&
-                      !child(order, "PL") && (
-                        <button
-                          className="primary"
-                          onClick={() => show(order, "PL")}
-                        >
-                          Create PL
-                        </button>
-                      )}
-                  </div>
-                )}
                 {(dashboardError || documentError) && (
                   <div role="alert" className="row">
                     {documentError || dashboardError}
@@ -1186,6 +1255,7 @@ function Workspace({ user, admin, scope }: Props & { scope: Scope }) {
             admin
               ? undefined
               : action.d.kind === "PL" &&
+                  action.d.draft &&
                   action.d.status === "approved" &&
                   !child(action.d, "DC")
                 ? () => show(action.d, "DC")

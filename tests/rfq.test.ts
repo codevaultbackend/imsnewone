@@ -118,7 +118,7 @@ test("List unwraps envelopes and excludes inaccessible records", () => {
 });
 test("Approval takes priority over receipt state", () => {
   assert.equal(state(record), "Approved");
-  assert.equal(state({ ...record, status: "completed" }), "Purchased");
+  assert.equal(state({ ...record, status: "completed" }), "GRN filled");
   assert.equal(state({ ...record, status: "partially_received" }), "Partial");
   assert.equal(
     state({ ...record, status: "completed", approvalStatus: "rejected" }),

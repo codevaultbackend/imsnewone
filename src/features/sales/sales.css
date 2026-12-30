@@ -990,3 +990,28 @@ main > .sales {
     justify-content: flex-start;
   }
 }
+.sales .stock-row .product-picker {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.sales .stock-row .product-picker select {
+  width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.sales .actions label select {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sales .actions label {
+  max-width: 100%;
+}
+.sales .wizard fieldset {
+  min-inline-size: 0;
+}
+.sales .wizard input,
+.sales .wizard select {
+  max-width: 100%;
+  min-width: 0;
+}

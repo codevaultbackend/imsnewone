@@ -76,6 +76,7 @@ export default function Receive({
       className={s.stack}
       onSubmit={submit}
       onChange={() => {
+        if (!conflict) fail("");
         request.current = "";
       }}
     >
@@ -224,6 +225,7 @@ export default function Receive({
                   type="button"
                   aria-label={"Remove line " + (i + 1)}
                   onClick={() => {
+                    if (!conflict) fail("");
                     request.current = "";
                     remove([...removed, i]);
                   }}
@@ -239,6 +241,7 @@ export default function Receive({
             type="button"
             className={button}
             onClick={() => {
+              if (!conflict) fail("");
               request.current = "";
               remove([]);
             }}

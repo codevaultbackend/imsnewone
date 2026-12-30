@@ -85,7 +85,8 @@ export function message(e: unknown) {
 export function state(r: Row) {
   if (r.approvalStatus === "rejected") return "Rejected";
   if (r.approvalStatus !== "approved") return "Pending";
-  if (["completed", "purchased"].includes(r.status)) return "Purchased";
+  if (r.status === "purchased") return "Purchased";
+  if (r.status === "completed") return "GRN filled";
   return r.status === "partially_received" ? "Partial" : "Approved";
 }
 export function date(s?: string) {
@@ -239,8 +240,8 @@ export function requests(
   },
   vendors: Vendor[],
 ) {
-  if (!base.companyName.trim() || !base.deliveryAddress.trim())
-    throw Error("Enter the company and delivery address.");
+  if (!base.companyName.trim()) throw Error("Company profile unavailable.");
+  if (!base.deliveryAddress.trim()) throw Error("Enter a delivery address.");
   if (!base.rfqDate || !base.requiredBy || base.requiredBy < base.rfqDate)
     throw Error("Required date must be on or after the RFQ date.");
   return (vendors.length ? vendors : [emptyVendor]).map((v) => ({

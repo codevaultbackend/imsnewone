@@ -7,3 +7,4 @@ data/
 next-env.d.ts
 *.sqlite*
 !.env.ims.example
+.ims-tools/

@@ -24,6 +24,8 @@ import {
   message,
   type Vendor,
 } from "./model";
+import { protectedRequest } from "../auth/session";
+import { object, scoped } from "../purchase/api";
 import { save } from "./service";
 import Document from "./Document";
 import s from "./rfq.module.css";
@@ -35,7 +37,7 @@ function today() {
     .slice(0, 10);
 }
 const vendorLabels = {
-  name: "Company name",
+  name: "Supplier name",
   address: "Billing Address",
   email: "Email",
   contact: "Contact Person",
@@ -66,7 +68,6 @@ export default function Editor({
 }) {
   const [lines, setLines] = useState(() => Array.from({ length: 4 }, blank)),
     [vendorStep, step] = useState(false),
-    [company, setCompany] = useState(user.company_name || ""),
     [delivery, address] = useState(""),
     [rfqDate, start] = useState(today),
     [requiredBy, end] = useState(today);
@@ -156,6 +157,23 @@ export default function Editor({
     lock(true);
     fail("");
     try {
+      let company = user.company_name?.trim();
+      if (!company) {
+        const ctx = scoped(
+          user,
+          object(await protectedRequest("dashboard-USER")),
+        );
+        const name = object(ctx.company).company_name;
+        if (
+          String(object(ctx.company).id) !== String(user.company_id) ||
+          typeof name !== "string" ||
+          !name.trim()
+        )
+          throw Error(
+            "Company details unavailable. Refresh your employee profile.",
+          );
+        company = name.trim();
+      }
       const batch = requests(
         {
           companyName: company.trim(),
@@ -220,7 +238,13 @@ export default function Editor({
     );
   const items = vendorStep ? linesToItems(lines) : [];
   return (
-    <fieldset disabled={busy} className={s.editor}>
+    <fieldset
+      disabled={busy}
+      onChange={() => {
+        if (error) fail("");
+      }}
+      className={s.editor}
+    >
       <div>
         <h1 className={s.title}>New RFQ</h1>
         <p className={s.sub}>Creating a new RFQ</p>
@@ -415,6 +439,16 @@ export default function Editor({
               </div>
             ))}
           </div>
+          <div className={s.form}>
+            <label>
+              Delivery address *
+              <input
+                className={input}
+                value={delivery}
+                onChange={(e) => address(e.target.value)}
+              />
+            </label>
+          </div>
           {alert}
           <div className={s.bar}>
             <button
@@ -435,25 +469,6 @@ export default function Editor({
                 Save and add Supplier
               </button>
             </div>
-          </div>
-          <div className={s.form}>
-            <label>
-              Company name *
-              <input
-                className={input}
-                maxLength={255}
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-              />
-            </label>
-            <label>
-              Delivery address *
-              <input
-                className={input}
-                value={delivery}
-                onChange={(e) => address(e.target.value)}
-              />
-            </label>
           </div>
         </>
       ) : (
@@ -583,23 +598,13 @@ export default function Editor({
               </section>
               <details
                 ref={(node) => {
-                  if (node && (!delivery.trim() || !company.trim()))
-                    node.open = true;
+                  if (node && !delivery.trim()) node.open = true;
                 }}
               >
                 <summary className="cursor-pointer text-grid text-secondary">
                   Delivery · {delivery.trim() || "Enter delivery details"}
                 </summary>
                 <div className={s.form}>
-                  <label>
-                    Company name *
-                    <input
-                      className={input}
-                      maxLength={255}
-                      value={company}
-                      onChange={(e) => setCompany(e.target.value)}
-                    />
-                  </label>
                   <label>
                     Delivery address *
                     <input

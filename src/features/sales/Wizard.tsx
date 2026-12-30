@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useRef, useEffect, useState, type FormEvent } from "react";
 import {
   SquareChartGantt,
   Check,
@@ -16,13 +16,15 @@ import {
   type Selection,
   fields,
   catalog,
+  customerList,
+  review,
   payload,
 } from "./operations";
 
 const initial: Selection = { id: "", quantity: "1", price: "" };
 type Props = {
   user: IMSUser;
-  clients: Person[];
+  clearError: () => void;
   selected?: Person;
   set: (p: Person | undefined) => void;
   create: () => void;
@@ -33,8 +35,9 @@ type Props = {
 };
 export function Wizard({
   user,
-  clients,
+
   selected: c,
+  clearError,
   set,
   create,
   close,
@@ -68,8 +71,50 @@ export function Wizard({
       });
     return () => ctrl.abort();
   }, [user, attempt]);
-  const customers = clients.filter(
-    (p) => p.type.toUpperCase() === "CUSTOMER" && /^\d+$/.test(p.id),
+  const [customerQuery, lookup] = useState(""),
+    [remote, receive] = useState<Person[]>([]),
+    [customerError, report] = useState(""),
+    [customerAttempt, repeat] = useState(0);
+  const [preview, display] = useState<Awaited<ReturnType<typeof review>>>(),
+    [checking, check] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const t = setTimeout(
+      () =>
+        customerList(user, customerQuery, ctrl.signal)
+          .then((data) => {
+            if (!ctrl.signal.aborted) {
+              receive(data);
+              report("");
+            }
+          })
+          .catch((e) => {
+            if (!ctrl.signal.aborted) {
+              receive([]);
+              report(e.message);
+            }
+          }),
+      customerQuery ? 250 : 0,
+    );
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [user, customerQuery, customerAttempt]);
+  const customers = [
+    ...new Map([...remote, ...(c ? [c] : [])].map((v) => [v.id, v])).values(),
+  ];
+  const options = stocks.filter(
+    (v) =>
+      (!v.status || v.status === "GOOD") &&
+      (v.available == null || v.available > 0) &&
+      (!category || v.category === category) &&
+      [v.name, v.code, v.id]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
   );
   const items = rows.map((r) => {
     const v = stocks.find((s) => s.id === Number(r.id));
@@ -98,8 +143,9 @@ export function Wizard({
   const keys = (Object.keys(fields) as (keyof Extra)[]).filter(
     (k) => direct !== (k === "valid_till"),
   );
-  function next(e: FormEvent) {
+  async function next(e: FormEvent) {
     e.preventDefault();
+    if (controller.current || busy) return;
     fail("");
     if (!c) return fail("Select a customer or create a new one.");
     if (step === 0) {
@@ -112,9 +158,20 @@ export function Wizard({
         return fail("Choose a stock ID from this store.");
       const body = payload(c, direct, rows, values, stocks);
       if (step === 1) {
+        const ctrl = new AbortController();
+        controller.current = ctrl;
+        check(true);
+        try {
+          const result = await review(body, ctrl.signal);
+          if (ctrl.signal.aborted) return;
+          display(result);
+        } finally {
+          controller.current = null;
+          if (!ctrl.signal.aborted) check(false);
+        }
         go(2);
         window.scrollTo(0, 0);
-      } else submit(c, body);
+      } else if (preview) submit(c, body);
     } catch (e) {
       fail(e instanceof Error ? e.message : "Review your products.");
     }
@@ -125,13 +182,21 @@ export function Wizard({
   }
   const title = direct ? "Sales Order" : "Quotation";
   return (
-    <form className="stack wizard" onSubmit={next}>
+    <form
+      className="stack wizard"
+      onChange={() => {
+        if (error) clearError();
+        if (problem) fail("");
+      }}
+      onSubmit={next}
+    >
       <div className="row">
         <h1 className="heading">
           <span>
             <SquareChartGantt />
           </span>
           {title}
+          {step === 2 ? " · Draft" : ""}
         </h1>
         {step === 0 && (
           <label className="direct">
@@ -155,7 +220,11 @@ export function Wizard({
           </div>
         ))}
       </div>
-      <div className="box stack" key={step}>
+      <fieldset
+        disabled={checking || busy}
+        className="box stack min-w-0"
+        key={step}
+      >
         {step === 0 ? (
           <div className="fields">
             <label>
@@ -163,6 +232,27 @@ export function Wizard({
               <input value="Customer" readOnly />
             </label>
             <div>
+              <input
+                type="search"
+                aria-label="Find customer"
+                placeholder="Search customers"
+                value={customerQuery}
+                onChange={(e) => {
+                  lookup(e.target.value);
+                  receive([]);
+                  report("");
+                  set(undefined);
+                  change({});
+                }}
+              />
+              {customerError && (
+                <p role="alert">
+                  {customerError}
+                  <button type="button" onClick={() => repeat((n) => n + 1)}>
+                    Retry customers
+                  </button>
+                </p>
+              )}
               <label htmlFor="sales-company">Company Name</label>
               <div className="company-input">
                 <select
@@ -285,40 +375,57 @@ export function Wizard({
                       </select>
                     </div>
                     <p className="hint">
-                      Choose a stock ID. Leave price blank to use the listed
-                      rate.
+                      Choose a stock ID or select an item. Leave price blank to
+                      use the listed rate.
                     </p>
                   </>
                 )}
               </div>
             )}
-            <datalist id="stock-options">
-              {stocks
-                .filter(
-                  (s) =>
-                    (!s.status || s.status === "GOOD") &&
-                    s.available !== 0 &&
-                    (!category || s.category === category) &&
-                    [s.name, s.code, s.id]
-                      .join(" ")
-                      .toLowerCase()
-                      .includes(term.trim().toLowerCase()),
-                )
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} · {s.code}
-                  </option>
-                ))}
-            </datalist>
             {rows.map((r, i) => {
               const { v, price } = items[i];
+              const server = preview?.items.find(
+                (x) => x.stock_id === Number(r.id),
+              );
               return step === 1 ? (
                 <div className="stock-row" key={i}>
+                  <label className="product-picker">
+                    Item
+                    <select
+                      aria-label={"Item " + (i + 1)}
+                      value={v?.id || ""}
+                      onChange={(e) =>
+                        update(i, { id: e.target.value, price: "" })
+                      }
+                    >
+                      <option value="">
+                        {options.length
+                          ? "Select product"
+                          : "No matching products"}
+                      </option>
+                      {(v && !options.includes(v)
+                        ? [v, ...options]
+                        : options
+                      ).map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name} · #{o.id} · {o.available ?? "—"} {o.unit} ·{" "}
+                          {money(o.rate ?? null)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <datalist id={"stock-options-" + i}>
+                    {options.map((o) => (
+                      <option value={o.id} key={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </datalist>
                   <label>
                     Stock ID
                     <input
                       aria-label="Stock ID"
-                      list="stock-options"
+                      list={"stock-options-" + i}
                       inputMode="numeric"
                       pattern="[1-9][0-9]*"
                       required
@@ -387,9 +494,12 @@ export function Wizard({
                 <div className="row" key={i}>
                   <span>
                     {v?.name || "Stock " + r.id} × {r.quantity} ·{" "}
-                    {price == null ? "Stock rate" : money(price)}
+                    {money(server?.unit_price ?? price ?? null)}
                   </span>
-                  <span>GST {v?.tax == null ? "Auto" : v.tax + "%"}</span>
+                  <span>
+                    GST {money(server?.gst_amount ?? null)} ·{" "}
+                    {money(server?.amount ?? null)}
+                  </span>
                 </div>
               );
             })}
@@ -411,44 +521,58 @@ export function Wizard({
                 <div key={k}>
                   <small>{k}</small>
                   <strong>
-                    {format(
-                      [
-                        subtotal,
-                        gst,
-                        subtotal == null || gst == null ? null : subtotal + gst,
-                      ][i],
-                    )}
+                    {step === 2 && preview
+                      ? money(
+                          [
+                            preview.subtotal,
+                            preview.gst_amount,
+                            preview.total_amount,
+                          ][i],
+                        )
+                      : format(
+                          [
+                            subtotal,
+                            gst,
+                            subtotal == null || gst == null
+                              ? null
+                              : subtotal + gst,
+                          ][i],
+                        )}
                   </strong>
                 </div>
               ))}
             </div>
           </>
         )}
-      </div>
+      </fieldset>
       {(problem || error) && <p role="alert">{problem || error}</p>}
       <div className="row">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || checking}
           onClick={() => {
             fail("");
-            if (step) go(step - 1);
-            else close();
+            if (step) {
+              display(undefined);
+              go(step - 1);
+            } else close();
           }}
         >
           <ArrowLeft />
           {step ? "Back" : "Sales"}
         </button>
         <div className="actions">
-          <button type="button" disabled={busy} onClick={close}>
+          <button type="button" disabled={busy || checking} onClick={close}>
             <X />
             Cancel
           </button>
-          <button key={step} className="primary" disabled={busy}>
+          <button key={step} className="primary" disabled={busy || checking}>
             <Check />
-            {busy
-              ? "Submitting…"
-              : ["Add Product", "Review", "Create " + title][step]}
+            {checking
+              ? "Reviewing…"
+              : busy
+                ? "Submitting…"
+                : ["Add Product", "Review", "Create " + title][step]}
           </button>
         </div>
       </div>

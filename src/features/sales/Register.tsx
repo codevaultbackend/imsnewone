@@ -163,6 +163,17 @@ export default function Register({
       | "pack",
   ) {
     if (controller.current) return;
+    if (op === "approve" || op === "reject") {
+      if (
+        !scope.admin ||
+        !("packing_number" in r) ||
+        r.approval_state !== "pending_approval" ||
+        (op === "approve"
+          ? !r.can_approve
+          : r.can_reject === false || (!r.can_reject && !pending))
+      )
+        return;
+    }
     if (
       op === "approve" &&
       !window.confirm(
@@ -253,8 +264,8 @@ export default function Register({
         if (out.delivery_challan)
           issue({
             id,
-            url: out.pdf_url || undefined,
-            html: out.preview_url || undefined,
+            url: out.pdf_url || "sales/dc/" + id + "/pdf",
+            html: out.preview_url || "sales/dc/" + id + "/html",
           });
         notify(
           [
@@ -501,8 +512,9 @@ export default function Register({
                       <td data-title="Products">{r.total_products}</td>
                       <td data-title="Status">
                         {list
-                          ? r.status_label ||
-                            label(r.approval_state || r.status)
+                          ? label(
+                              r.approval_state || r.status_label || r.status,
+                            )
                           : label(r.status)}
                         {list && (r.decision_reason || r.rejection_reason) && (
                           <small>
@@ -514,8 +526,7 @@ export default function Register({
                         <div className="actions">
                           {list ? (
                             <>
-                              {(r.can_view_pl === true ||
-                                (pending && r.can_view_pl !== false)) && (
+                              {r.can_view_pl !== false && (
                                 <button
                                   disabled={busy}
                                   onClick={() => action(r, "view")}
@@ -523,8 +534,7 @@ export default function Register({
                                   View PL
                                 </button>
                               )}
-                              {(r.can_download_pl === true ||
-                                (pending && r.can_download_pl !== false)) && (
+                              {r.can_download_pl !== false && (
                                 <button
                                   disabled={busy}
                                   onClick={() => action(r, "pdf")}
@@ -532,7 +542,7 @@ export default function Register({
                                   PDF
                                 </button>
                               )}
-                              {(r.can_view_pl || pending) && (
+                              {r.can_view_pl !== false && (
                                 <button
                                   disabled={busy}
                                   onClick={() => action(r, "html")}
@@ -541,7 +551,7 @@ export default function Register({
                                 </button>
                               )}
                               {r.approval_state === "approved" &&
-                                r.delivery_challan_id && (
+                                r.delivery_challan_id != null && (
                                   <>
                                     <button
                                       disabled={busy}
@@ -555,6 +565,14 @@ export default function Register({
                                     >
                                       DC PDF
                                     </button>
+                                    <button
+                                      disabled={busy}
+                                      onClick={() =>
+                                        html("sales/dc/" + r.id + "/html")
+                                      }
+                                    >
+                                      Preview DC
+                                    </button>
                                   </>
                                 )}
                               {visit && (
@@ -567,8 +585,7 @@ export default function Register({
                                 </button>
                               )}
                               {admin &&
-                                (!r.approval_state ||
-                                  r.approval_state === "pending_approval") &&
+                                r.approval_state === "pending_approval" &&
                                 r.can_approve && (
                                   <button
                                     disabled={busy}
@@ -578,9 +595,8 @@ export default function Register({
                                   </button>
                                 )}
                               {admin &&
-                                (!r.approval_state ||
-                                  r.approval_state === "pending_approval") &&
-                                r.can_reject && (
+                                r.approval_state === "pending_approval" &&
+                                (r.can_reject ?? pending) && (
                                   <button
                                     disabled={busy}
                                     onClick={() => {

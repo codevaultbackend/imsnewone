@@ -84,7 +84,7 @@ export function Documents({
           .catch((e) => {
             if (!c.signal.aborted) set({ key, error: e.message });
           }),
-      250,
+      300,
     );
     return () => {
       clearTimeout(timer);
@@ -172,6 +172,18 @@ export function Documents({
         )}
         <button
           onClick={() => {
+            search("");
+            choose("");
+            start("");
+            end("");
+            go(1);
+            fail("");
+          }}
+        >
+          Reset Filters
+        </button>
+        <button
+          onClick={() => {
             fail("");
             retry((n) => n + 1);
           }}
@@ -183,22 +195,39 @@ export function Documents({
       {error ? (
         <p role="alert">{error}</p>
       ) : !data ? (
-        <p role="status">Loading documents…</p>
+        <div role="status" className="grid gap-3">
+          <span className="sr-only">Loading documents…</span>
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-14 rounded-control bg-off-white motion-safe:animate-pulse"
+            />
+          ))}
+        </div>
       ) : (
         <>
           {!data.rows.length ? (
-            <p className="box">No matching documents.</p>
+            <p className="box">No matching documents found.</p>
           ) : (
             <div className="gridbox">
-              <table className="list register-grid">
+              <table className="list register-grid relatedDocs">
                 <thead>
                   <tr>
                     {[
-                      "Document",
+                      "S. No.",
+                      kind === "PL"
+                        ? "PL Number"
+                        : kind === "DC"
+                          ? "DC Number"
+                          : "Invoice Number",
                       "Order",
                       "Customer",
-                      "Date",
-                      kind === "INV" ? "Value" : "Quantity",
+                      ...(kind === "DC" ? ["PL Number"] : []),
+                      "Created",
+                      ...(kind === "DC" ? ["Challan date"] : []),
+                      ...(kind !== "PL" ? ["Dispatch date"] : []),
+                      "Quantity",
+                      ...(kind === "INV" ? ["Total amount"] : []),
                       "Status",
                       "Actions",
                     ].map((v) => (
@@ -207,7 +236,9 @@ export function Documents({
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.map((d) => {
+                  {data.rows.map((d, index) => {
+                    const state =
+                      kind === "PL" ? (d.approval_state ?? "") : d.status;
                     const name =
                       d.number ||
                       d.dc_number ||
@@ -220,7 +251,10 @@ export function Documents({
                       : "sales/dc/" + d.packing_list_id + "/json";
                     return (
                       <tr key={d.id}>
-                        <td>{name}</td>
+                        <td data-title="S. No.">
+                          {(page - 1) * 20 + index + 1}
+                        </td>
+                        <td data-title="Document">{name}</td>
                         <td>
                           <button
                             className="plain"
@@ -230,23 +264,36 @@ export function Documents({
                           </button>
                         </td>
                         <td>{d.customer_name}</td>
-                        <td data-title="Date">
-                          {dateLabel(
-                            kind === "INV"
-                              ? d.dispatch_date || d.created_at
-                              : d.created_at,
-                          )}
-                        </td>
-                        <td data-title={kind === "INV" ? "Value" : "Quantity"}>
-                          {kind === "INV"
-                            ? money(d.total_amount ?? null)
-                            : (d.quantity ?? "—")}
-                        </td>
+                        {kind === "DC" && (
+                          <td data-title="PL Number">
+                            {d.packing_number || "--"}
+                          </td>
+                        )}
+                        <td data-title="Created">{dateLabel(d.created_at)}</td>
+                        {kind === "DC" && (
+                          <td data-title="Challan date">
+                            {d.challan_date ? dateLabel(d.challan_date) : "--"}
+                          </td>
+                        )}
+                        {kind !== "PL" && (
+                          <td data-title="Dispatch date">
+                            {d.dispatch_date
+                              ? dateLabel(d.dispatch_date)
+                              : "--"}
+                          </td>
+                        )}
+                        <td data-title="Quantity">{d.quantity ?? "--"}</td>
+                        {kind === "INV" && (
+                          <td data-title="Total amount">
+                            {d.total_amount == null
+                              ? "--"
+                              : money(d.total_amount)}
+                          </td>
+                        )}
                         <td data-title="Status">
-                          {(kind === "PL"
-                            ? d.approval_state || d.status
-                            : d.status
-                          ).replaceAll("_", " ")}
+                          <span className="docState" data-state={state}>
+                            {state.replaceAll("_", " ") || "--"}
+                          </span>
                         </td>
                         <td>
                           <div className="actions">

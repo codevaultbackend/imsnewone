@@ -1,4 +1,5 @@
 "use client";
+import { DashboardStock } from "../inventory/Stock";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -207,6 +208,12 @@ export default function EmployeeDashboard({
                   filter={<span className="text-secondary">Weekly</span>}
                 />
               </div>
+            )}
+            {!reports && permissions.inventory && (
+              <DashboardStock
+                key={user.id + "-" + user.branch_id}
+                user={user}
+              />
             )}
             {reports && permissions.inventory && data?.movement && (
               <div className="overflow-x-auto rounded-2xl border border-stroke">

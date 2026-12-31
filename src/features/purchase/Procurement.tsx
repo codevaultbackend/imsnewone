@@ -34,6 +34,7 @@ import {
 } from "./api";
 import { lifecycle, purchased, receiptsFor, norm } from "./lifecycle";
 import { Details, Grid, Invoice } from "./common";
+import Draft from "./Draft";
 import Receive from "./Receive";
 import Actions from "./Actions";
 import { History, AllInvoices, invoiceData, purchasePath } from "./History";
@@ -105,6 +106,7 @@ export default function Procurement({
   user: IMSUser;
   view: View;
 }) {
+  const [draft, prepare] = useState<"return" | "supplier">();
   const [screen, show] = useState<Screen>(),
     [data, load] = useState<Result>(),
     [error, fail] = useState(""),
@@ -400,13 +402,15 @@ export default function Procurement({
       items={employeeMenu(user, view)}
       company={companyName(user)}
       search={
-        !screen
+        !screen && !draft
           ? { query, onQuery: find, placeholder: "Search records" }
           : undefined
       }
     >
       <div className={r.root + " " + s.root}>
-        {screen?.type === "new" ? (
+        {purchase && canBuy && draft ? (
+          <Draft kind={draft} rows={rows} back={() => prepare(undefined)} />
+        ) : screen?.type === "new" ? (
           <Editor
             user={user}
             records={rows.map((x) => ({
@@ -546,12 +550,11 @@ export default function Procurement({
                         {purchase && canBuy && i !== 1 && (
                           <button
                             className={button}
-                            disabled
-                            title={
-                              i
-                                ? "Purchase returns are outside the employee API"
-                                : "Supplier creation API unavailable"
-                            }
+                            onClick={() => {
+                              prepare(i ? "return" : "supplier");
+                              window.scrollTo(0, 0);
+                            }}
+                            title="Prepare a local draft"
                           >
                             {i ? "Create Return" : "Add Supplier"}
                           </button>

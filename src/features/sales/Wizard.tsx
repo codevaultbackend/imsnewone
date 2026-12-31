@@ -108,7 +108,7 @@ export function Wizard({
   ];
   const options = stocks.filter(
     (v) =>
-      (!v.status || v.status === "GOOD") &&
+      (!v.status || ["GOOD", "IN_STOCK", "LOW_STOCK"].includes(v.status)) &&
       (v.available == null || v.available > 0) &&
       (!category || v.category === category) &&
       [v.name, v.code, v.id]
@@ -156,7 +156,13 @@ export function Wizard({
       if (warning) return fail(warning);
       if (rows.some((r) => !stocks.some((s) => s.id === Number(r.id))))
         return fail("Choose a stock ID from this store.");
-      const body = payload(c, direct, rows, values, stocks);
+      const priced = rows.map((row, i) => ({
+        ...row,
+        price: row.price.trim() || items[i].v?.rate?.toString() || "",
+      }));
+      if (priced.some((row) => !row.price))
+        return fail("Enter a unit price for products without a listed rate.");
+      const body = payload(c, direct, priced, values, stocks);
       if (step === 1) {
         const ctrl = new AbortController();
         controller.current = ctrl;

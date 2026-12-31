@@ -14,25 +14,60 @@ export function productPath(action: keyof typeof paths, row: Item | null) {
     ? path.replace("{id}", id)
     : "";
 }
+export function productPayload(fields: FormData) {
+  const data = new FormData();
+  for (const [key, v] of fields) {
+    if (typeof v === "string") {
+      if (v.trim()) data.set(fieldName(key), v.trim());
+    } else if (v.size) data.set(fieldName(key), v);
+  }
+  return data;
+}
+
+export async function createProduct(fields: FormData) {
+  const path = productPath("create", null);
+  if (!path) throw Error("Set NEXT_PUBLIC_PRODUCT_CREATE and restart Next.js.");
+  const data = productPayload(fields);
+  for (const key of [
+    "category",
+    "productName",
+    "productCode",
+    "quantity",
+    "uom",
+  ]) {
+    if (!data.get(key)) throw Error("Missing field " + key);
+  }
+  const quantity = Number(data.get("quantity"));
+  if (!Number.isFinite(quantity) || quantity < 0.001)
+    throw Error("Invalid quantity.");
+  const hsn = data.get("hsnCode");
+  if (hsn && !/^[0-9]{4,8}$/.test(String(hsn)))
+    throw Error("Enter 4 to 8 HSN digits.");
+  const result = await protectedRequest(path, { method: "POST", data });
+  confirmSave(result);
+  return result;
+}
+
 export async function save(
   action: keyof typeof paths,
   row: Item | null,
   form?: HTMLFormElement,
 ) {
+  if (action === "create") {
+    if (!form) throw Error("Product form required.");
+    await createProduct(new FormData(form));
+    return;
+  }
   const path = productPath(action, row);
   if (!path) throw Error("Product service unavailable.");
-  const data = form ? new FormData() : undefined;
-  if (form && data)
-    for (const [key, v] of new FormData(form)) {
-      if (typeof v === "string") {
-        if (v.trim()) data.set(fieldName(key), v.trim());
-      } else if (v.size) data.set(fieldName(key), v);
-    }
   const result = await protectedRequest(path, {
-    method:
-      action === "create" ? "POST" : action === "update" ? "PATCH" : "DELETE",
-    data,
+    method: action === "update" ? "PATCH" : "DELETE",
+    data: form ? productPayload(new FormData(form)) : undefined,
   });
+  confirmSave(result);
+}
+
+function confirmSave(result: unknown) {
   if (
     !result ||
     typeof result !== "object" ||

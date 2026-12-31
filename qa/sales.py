@@ -95,7 +95,7 @@ def mock(route):
   elif path=='sales/sales-orders':
    data.update(orders=[record]+([dict(record,id=152,so_number='SO-1-0152',status='pending',total_packing_lists=0)] if len(writes)>=2 else []))
   else:
-   record.update(id=25,packing_number='PL-1-0025',sales_order_id=15,total_packages=2,status_label='Pending Approval',can_view_pl=True,can_download_pl=True,can_approve=True,can_reject=True)
+   record.update(id=25,packing_number='PL-1-0025',sales_order_id=15,total_packages=2,status_label='Pending Approval',approval_state='pending_approval',can_view_pl=True,can_download_pl=True,can_approve=True,can_reject=True)
    data.update(packing_lists=[record])
  if path=='sales/pl/25/json':data={'success':True,'remarks':'Dispatch ready'}
  if path=='sales/sales-orders/15/packing-form':data={'success':True,'instructions':'Verify stock'}

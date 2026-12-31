@@ -221,8 +221,8 @@ export function dateLabel(iso: string) {
   return Number.isNaN(+d)
     ? "N/A"
     : d.toLocaleDateString("en-GB", {
-        timeZone: "UTC",
-        day: "numeric",
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
         month: "short",
         year: "numeric",
       });

@@ -14,6 +14,7 @@ const doc = z.object({
   challan_number: z.string().nullish(),
   invoice_no: z.string().nullish(),
   created_at: z.string(),
+  challan_date: z.string().nullish(),
   dispatch_date: z.string().nullish(),
   quantity: count.nullish(),
   total_amount: count.nullish(),

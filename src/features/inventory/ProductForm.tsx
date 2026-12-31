@@ -5,7 +5,7 @@ import Image from "next/image";
 import { ArrowLeft, Building2, Check, X } from "lucide-react";
 import { input, button, primary, panel } from "./styles";
 import { categories, value, type InventoryData, type Item } from "./api";
-const groups = [
+export const groups = [
   {
     title: "Basic Information",
     fields: [

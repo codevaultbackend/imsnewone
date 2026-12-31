@@ -1015,3 +1015,38 @@ main > .sales {
   max-width: 100%;
   min-width: 0;
 }
+.sales .docState {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.35em 0.75em;
+  background: #edf3fa;
+  color: #175997;
+  text-transform: capitalize;
+  font-size: 0.9em;
+}
+.sales
+  .docState:is(
+    [data-state="approved"],
+    [data-state="delivered"],
+    [data-state="final"]
+  ) {
+  background: #e5f7ee;
+  color: #126941;
+}
+.sales .docState:is([data-state="rejected"], [data-state="cancelled"]) {
+  background: #fff0ee;
+  color: #ad291d;
+}
+.sales .docState[data-state="pending_approval"] {
+  background: #fff5dd;
+  color: #925000;
+}
+@media (min-width: 1100px) {
+  .sales .gridbox:has(.relatedDocs) {
+    overflow-x: auto;
+  }
+  .sales table.relatedDocs {
+    min-width: 1140px;
+    table-layout: auto;
+  }
+}

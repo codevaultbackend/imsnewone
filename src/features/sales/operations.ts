@@ -91,7 +91,7 @@ export async function catalog(user: IMSUser, signal: AbortSignal) {
   });
   for (let page = 1; ; page++) {
     const r = schema.parse(
-      await protectedRequest("sales/items?page=" + page + "&limit=100", {
+      await protectedRequest("sales/items?page=" + page + "&limit=50", {
         signal,
       }),
     );
@@ -139,7 +139,10 @@ export function payload(
     if (seen.has(stock_id)) throw Error("Combine duplicate stock IDs.");
     seen.add(stock_id);
     const product = options.find((v) => v.id === stock_id);
-    if (product?.status && product.status !== "GOOD")
+    if (
+      product?.status &&
+      !["GOOD", "IN_STOCK", "LOW_STOCK"].includes(product.status)
+    )
       throw Error(product.name + " must have GOOD stock status.");
     if (product?.available != null && quantity > product.available)
       throw Error("Insufficient stock for " + product.name + ".");
@@ -249,8 +252,8 @@ const resultSchema = z.object({
   id: positive,
   branch_id: positive,
   client_id: positive,
-  quotation_no: z.string().optional(),
-  so_number: z.string().optional(),
+  quotation_no: z.string().nullish(),
+  so_number: z.string().nullish(),
   total_amount: amount,
   gst_amount: amount.nullish(),
   status: z.string(),

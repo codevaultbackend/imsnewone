@@ -12,6 +12,7 @@ import {
   PackageOpen,
 } from "lucide-react";
 import { StockTable, Metrics, numeric } from "./Stock";
+import Receiving from "./Receiving";
 import Multi from "./Multi";
 import Register from "../sales/Register";
 import Link from "next/link";
@@ -33,6 +34,8 @@ import Dialog from "@/components/workspace/Dialog";
 import ProductForm from "./ProductForm";
 import { input, button, primary, panel } from "./styles";
 export default function Inventory({ user }: { user: IMSUser }) {
+  const [receipts, showReceipts] = useState(false),
+    [notice, notify] = useState("");
   const [listed, list] = useState(false),
     [actions, menuFor] = useState<Item>(),
     [dates, calendar] = useState(false),
@@ -113,6 +116,7 @@ export default function Inventory({ user }: { user: IMSUser }) {
     tick((x) => x + 1);
   }
   function show(r?: Item | null) {
+    notify("");
     edit(r);
     window.scrollTo(0, 0);
   }
@@ -137,10 +141,19 @@ export default function Inventory({ user }: { user: IMSUser }) {
           Back to inventory
         </button>
       )}
-      {packing &&
-      account.permissions.inventory &&
-      account.company_id &&
-      account.branch_id ? (
+      {receipts && account.permissions.inventory ? (
+        <Receiving
+          user={user}
+          close={() => {
+            showReceipts(false);
+            switchView(false);
+            change(1);
+          }}
+        />
+      ) : packing &&
+        account.permissions.inventory &&
+        account.company_id &&
+        account.branch_id ? (
         <section className="sales stack">
           <h1 className="heading">Packing List</h1>
           <Register
@@ -172,6 +185,23 @@ export default function Inventory({ user }: { user: IMSUser }) {
                 : "No matching features"}
             </div>
           )}
+          {notice && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-primary-soft p-4"
+            >
+              <span>{notice}</span>
+              <button
+                className={button}
+                onClick={() => {
+                  notify("");
+                  showReceipts(true);
+                }}
+              >
+                View receipts
+              </button>
+            </div>
+          )}
           {item !== undefined ? (
             <div className="grid min-w-0 gap-4">
               {item === null && (
@@ -195,6 +225,10 @@ export default function Inventory({ user }: { user: IMSUser }) {
                   close={() => show()}
                   saved={() => {
                     show();
+                    if (item === null)
+                      notify(
+                        "Inventory IN saved. Stock master updates may appear separately.",
+                      );
                     switchView(true);
                     change(1);
                   }}
@@ -206,6 +240,10 @@ export default function Inventory({ user }: { user: IMSUser }) {
                   close={() => show()}
                   saved={() => {
                     show();
+                    if (item === null)
+                      notify(
+                        "Inventory IN saved. Stock master updates may appear separately.",
+                      );
                     switchView(true);
                     change(1);
                   }}
@@ -226,6 +264,15 @@ export default function Inventory({ user }: { user: IMSUser }) {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-3">
+                  <button
+                    className={button}
+                    onClick={() => {
+                      notify("");
+                      showReceipts(true);
+                    }}
+                  >
+                    Inventory IN
+                  </button>
                   {listed ? (
                     <button
                       className={button}

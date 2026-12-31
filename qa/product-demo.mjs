@@ -57,8 +57,18 @@ const server = createServer(async (req,res)=>{
         filters:{categories:["Wires & Cables","General"],stock_status:["in_stock","out_of_stock","low_stock"]},
         pagination:{page:1,limit:Math.max(n,20),total_items:n,total_pages:1,has_next_page:false,has_previous_page:false}});
     }
-    if(route!==path+"products" || req.method!=="POST")return fail(404,"Outside local product demo");
-    const form=await new Response(body,{headers:{"Content-Type":req.headers["content-type"]||""}}).formData();
+    if(route.startsWith("/api/inventory-in")&&req.method==="GET"){
+      const rows=list();
+      if(route==="/api/inventory-in/summary")return send(200,{success:true,data:{totalReceipts:rows.length,totalQuantity:rows.reduce((a,r)=>a+Number(r.quantity),0)}});
+      if(route==="/api/inventory-in/products")return send(200,{success:true,data:{products:rows.map(r=>({productCode:r.item_code,productName:r.item_name,hsnCode:r.hsn,size:r.size,uom:r.unit,totalQuantity:r.quantity,receiptCount:1}))}});
+      if(route==="/api/inventory-in")return send(200,{success:true,data:{inventoryIns:rows}});
+      const item=rows.find(r=>String(r.id)===route.split("/").at(-1));
+      return item?send(200,{success:true,data:item}):fail(404,"Receipt not found");
+    }
+    if(route!=="/api/inventory-in" || req.method!=="POST")return fail(404,"Outside local product demo");
+    const json=req.headers["content-type"]?.includes("application/json");
+    const form=json?new FormData():await new Response(body,{headers:{"Content-Type":req.headers["content-type"]||""}}).formData();
+    if(json)for(const [k,v] of Object.entries(JSON.parse(body)))form.set(k,String(v));
     const data=Object.fromEntries([...form].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,v.trim()]));
     const {productCode,productName,hsnCode,size,quantity,uom,category,subCategory,brand}=data;
     if(!productCode || !productName || !category || !uom || !Number.isFinite(Number(quantity)) || Number(quantity)<0.001)return fail(422,"Check code, name, category, unit and quantity");
@@ -89,9 +99,9 @@ if(seed && !test){
     if(!(await read()).length){
       const body=new FormData();
       for(const [key,val] of Object.entries({productName:"QA Test Copper Wire",productCode:code,category:"Wires & Cables",subCategory:"Building Wires",brand:"Polycab",hsnCode:"85444999",size:"2.5",quantity:"10",uom:"Mtr"}))body.set(key,val);
-      const response=await fetch(base+path+"products",{method:"POST",headers,body});
+      const response=await fetch(base+"/api/inventory-in",{method:"POST",headers,body});
       assert.equal(response.status,201);
-      console.log("POST products: 201 Created");
+      console.log("POST /api/inventory-in: 201 Created");
     }else console.log("Already exists. Skipped POST.");
     const rows=await read();
     assert.equal(rows.length,1);
@@ -109,7 +119,7 @@ if(seed && !test){
     const form=new FormData();
     for(const [k,v] of Object.entries({productName:"QA Test Copper Wire",productCode:"TEST-001",category:"Wires & Cables",hsnCode:"85444999",size:"2.5",quantity:"10",uom:"Mtr"}))form.set(k,v);
     form.set("productImage",new Blob(["demo"],{type:"image/png"}),"demo.png");
-    const create=()=>call("products",{method:"POST",headers,body:form});
+    const create=()=>fetch(base+"/api/inventory-in",{method:"POST",headers,body:form});
     assert.equal((await create()).status,201);
     assert.equal((await create()).status,409);
     form.set("hsnCode","bad");
@@ -122,6 +132,6 @@ if(seed && !test){
   }finally{server.close();db.close()}
 }else{
   console.log("Local QA only | "+origin+"/login | "+credentials.email+" | "+credentials.password);
-  const child=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","-H",host,"-p","3101"],{stdio:"inherit",env:{...process.env,NEXT_PUBLIC_IMS_API_URL:base,NEXT_PUBLIC_PRODUCT_CREATE:"products",NEXT_PUBLIC_PRODUCT_UPDATE:"",NEXT_PUBLIC_PRODUCT_DELETE:""}});
+  const child=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","-H",host,"-p","3101"],{stdio:"inherit",env:{...process.env,NEXT_PUBLIC_IMS_API_URL:base,NEXT_PUBLIC_PRODUCT_CREATE:"/api/inventory-in",NEXT_PUBLIC_PRODUCT_UPDATE:"",NEXT_PUBLIC_PRODUCT_DELETE:""}});
   child.on("exit",code=>{server.close();db.close();process.exitCode=code??0});
 }

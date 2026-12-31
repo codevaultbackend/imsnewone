@@ -35,5 +35,21 @@ with sync_playwright() as pw:
  click("Inventory overview")
  p.get_by_text('Copper Cable 1',exact=True).first.wait_for()
  check("overview")
+ assert p.locator('th').all_text_contents()[2:5]==['Quantity','Units','Size (Sq.mm)']
+ assert p.locator('td[data-label="Units"]').first.inner_text()=="Mtr"
+ assert p.locator('td[data-label="Size (Sq.mm)"]').last.inner_text()=="2.5"
+ click('Inventory IN')
+ p.get_by_text('Copper Cable 2',exact=True).first.wait_for()
+ check('receipts')
+ click('View')
+ p.get_by_text('Receipt details',exact=True).wait_for()
+ p.get_by_text('Copper Cable 2',exact=True).first.wait_for()
+ click('Receipts')
+ click('Products received')
+ p.get_by_text('Copper Cable 2',exact=True).first.wait_for()
+ check('products')
+ click('Summary')
+ p.get_by_text('20',exact=True).first.wait_for()
+ check('summary')
  print("PASS inventory")
  b.close()

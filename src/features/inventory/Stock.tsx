@@ -1,7 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
 import { UsersRound } from "lucide-react";
-import { getInventory, value, type InventoryData, type Item } from "./api";
+import {
+  getInventory,
+  value,
+  displayValue,
+  type InventoryData,
+  type Item,
+} from "./api";
 import type { IMSUser } from "../auth/contracts";
 import "./stock.css";
 const money = new Intl.NumberFormat("en-IN", {
@@ -42,6 +48,8 @@ const fields = [
   ["product_name", "Item Name"],
   ["category", "Category"],
   ["quantity", "Quantity"],
+  ["unit", "Units"],
+  ["size", "Size (Sq.mm)"],
   ["hsn_code", "HSN"],
   ["price_per_piece", "Price/Piece"],
   ["costing", "Costing"],
@@ -50,7 +58,7 @@ const fields = [
 export function StockTable({ items }: { items: Item[] }) {
   return (
     <div className="stockBox">
-      <table className="stockTable" aria-label="Inventory">
+      <table className="stockTable stockOverview" aria-label="Inventory">
         <thead>
           <tr>
             {fields.map(([k, l]) => (
@@ -62,7 +70,7 @@ export function StockTable({ items }: { items: Item[] }) {
           {items.map((row, i) => (
             <tr key={value(row, "id") || i}>
               {fields.map(([key, title]) => {
-                const val = value(row, key);
+                const val = displayValue(row, key);
                 return (
                   <td data-label={title} key={key}>
                     {key === "quantity"

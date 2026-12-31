@@ -1,7 +1,8 @@
+import { receivingRoot } from "./receiving";
 import { protectedRequest } from "@/features/auth/session";
 import { fieldName, value, type Item } from "./api";
 export const paths = {
-  create: process.env.NEXT_PUBLIC_PRODUCT_CREATE,
+  create: process.env.NEXT_PUBLIC_PRODUCT_CREATE?.trim() || receivingRoot,
   update: process.env.NEXT_PUBLIC_PRODUCT_UPDATE,
   delete: process.env.NEXT_PUBLIC_PRODUCT_DELETE,
 };
@@ -24,6 +25,20 @@ export function productPayload(fields: FormData) {
   return data;
 }
 
+export function receivingPayload(
+  data: FormData,
+  format = process.env.NEXT_PUBLIC_INVENTORY_IN_FORMAT?.trim() || "auto",
+) {
+  if (!["auto", "json", "multipart"].includes(format))
+    throw Error("Invalid inventory request format.");
+  if (data.has("productImage") && format === "json")
+    throw Error("Remove the image for JSON submission.");
+  if (format === "multipart" || data.has("productImage")) return data;
+  return {
+    ...Object.fromEntries(data),
+    quantity: Number(data.get("quantity")),
+  };
+}
 export async function createProduct(fields: FormData) {
   const path = productPath("create", null);
   if (!path) throw Error("Set NEXT_PUBLIC_PRODUCT_CREATE and restart Next.js.");
@@ -43,7 +58,8 @@ export async function createProduct(fields: FormData) {
   const hsn = data.get("hsnCode");
   if (hsn && !/^[0-9]{4,8}$/.test(String(hsn)))
     throw Error("Enter 4 to 8 HSN digits.");
-  const result = await protectedRequest(path, { method: "POST", data });
+  const body = path === receivingRoot ? receivingPayload(data) : data;
+  const result = await protectedRequest(path, { method: "POST", data: body });
   confirmSave(result);
   return result;
 }

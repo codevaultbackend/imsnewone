@@ -1,6 +1,6 @@
 # IMS V3 frontend • RFQ and Sales verification
 
-Source baseline is IMS-Sales-Updated.zip. This release is a full Next.js client for the existing external backend. No backend deployment or live database write was performed.
+Source baseline is IMS-RFQ-Sales-Final.zip with the inventory fixes. This release is a full Next.js client for the existing external backend. No backend deployment or live database write was performed.
 
 ## Windows and staging
 
@@ -54,13 +54,13 @@ Paths below are relative to /sql/v3/sales. The latest create_quotation flag take
 
 - The PL creation path was supplied without its POST schema. Prepare draft stays local. There is no guessed server write. Invoice issuance, E-way entries, returns and manual workspace DC remain drafts unless an optional compatible ledger is configured. Server DC creation happens through approval. Issued invoices can be viewed and downloaded.
 - No full quotation-history GET contract was supplied. The quotation working list uses submitted records in this tab or a configured ledger. Sign-out clears local working copies. Admin SO uses the original company-scoped dashboard. For a cross-company response select a store. The client rejects mismatched scope.
-- Product write paths, aggregate analytics, password recovery and optional ledger adapters require confirmed endpoints. Missing configuration is not substituted with sample records.
+- Product update and delete paths, aggregate analytics, password recovery and optional ledger adapters require confirmed endpoints. Missing configuration is not substituted with sample records.
 - A client-side submit lock cannot guarantee backend idempotency after a network timeout. Check the server listing before resubmitting an uncertain write. Review actual staging permissions, CORS, response fields, pricing, file contents and persistence after login.
 - The original design assets for a company logo and profile picture were unavailable. Initials are computed from account data. The reference was used for positioning and typography.
 
 ## QA evidence
 
-ESLint, TypeScript, 77 Node tests and the Next.js 16.5.3 production build passed on Linux Node 24. Browser tests used Chromium with intercepted responses. The example payloads parsed for two orders, two packing lists, one pending PL, two delivery challans and six related documents. The test server used a temporary environment-only OS interface shim. Windows and the live deployment remain unverified.
+ESLint, TypeScript, 85 Node tests and the Next.js 16.5.3 production build passed on Linux Node 24. Sales and procurement browser tests used Chromium with intercepted responses. Inventory creation used a local SQLite API. The example payloads parsed for two orders, two packing lists, one pending PL, two delivery challans and six related documents. Windows and the live deployment remain unverified.
 
 - RFQ browser checks covered a long company name, 360 to 2048 CSS pixels, removal of buyer input, create request and receipt preview. Over-receipt was rejected. Multipart GRN submission, conversion request, and invoice download signature were checked.
 - Sales browser checks covered login, customer selection and creation, stock selection, duplicate validation, preview and creation for both modes, quotation approval, SO details and confirmation, document navigation, invoice details, packing form, PL download, DC detail, admin approval and rejection, filters, error recovery, pagination and theme.
@@ -78,3 +78,7 @@ node ims-watch.cjs
 The monitor opens Edge or Chrome. If unavailable, install Chromium using the command it prints. Submissions are real. Use the test value in a searchable text field on staging. PREVIEW is a calculation. WRITE ACK only confirms the HTTP response. Type fresh to open a new session, sign in again and find the record. Verify its ID, changed fields, status and uploaded invoice. Use next for a different marker and quit to exit. A marker match alone cannot prove every field was persisted.
 
 Optional developer regression scripts under qa require Python Playwright and Chromium. Start the built app on port 3101, run python qa/sales.py and repeat with RFQ=1 or MATRIX=1 in the environment. They intercept API calls. They do not test production persistence.
+
+## Inventory IN verification
+
+The local browser run saved two rows, retrieved the receipt list and one detail, and opened product and summary views. Inventory page widths checked were 320, 360, 390, 768, 1024, 1280, 1440 and 2048 CSS pixels. The local service models expected responses. Live server behavior remains unverified.

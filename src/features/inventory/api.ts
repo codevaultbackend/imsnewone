@@ -87,13 +87,13 @@ export const columns = [
   ["size", "Size (Sq.mm)"],
 ] as const;
 const aliases: Record<string, string[]> = {
-  product_name: ["item_name", "name"],
-  product_code: ["model_number", "sku", "item_code"],
+  product_name: ["item_name", "itemName", "name"],
+  product_code: ["model_number", "sku", "item_code", "itemCode"],
   category: ["category_name"],
   sub_category: ["subcategory", "sub_category_name"],
   hsn_code: ["hsn"],
-  size: ["size_sq_mm", "sizeSqMm", "sizeSqMM"],
-  unit: ["uom"],
+  size: ["size_sq_mm", "sizeSqMm", "sizeSqMM", "size_sqmm", "sizeSqmm"],
+  unit: ["uom", "units", "unitOfMeasure", "unit_of_measure"],
 };
 export function fieldName(key: string) {
   return key === "standard_is"
